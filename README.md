@@ -1,1 +1,70 @@
 # UnoPlus4Bot
+
+A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
+
+**Status:** phase 1 of 12, project setup. The bot answers `/start` and `/help`, the API has a
+health check, and the Mini App shows a placeholder. There is no game yet.
+
+| Part       | Technology                            |
+| ---------- | ------------------------------------- |
+| `backend`  | Python, FastAPI, aiogram              |
+| `frontend` | React, TypeScript, Vite, Tailwind CSS |
+| Services   | PostgreSQL, Redis (not used yet)      |
+
+See [docs/architecture.md](docs/architecture.md) for the design, roadmap and risks.
+
+## Setup
+
+You need Python 3.12 or newer, a current Node.js release and a bot token from
+[@BotFather](https://t.me/BotFather). Commands are for PowerShell, from the repository root:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r backend/requirements-dev.txt
+npm --prefix frontend install
+Copy-Item .env.example .env   # skip if you already have .env
+```
+
+Then fill in `.env`:
+
+| Variable            | Required for   | Default | Meaning                                           |
+| ------------------- | -------------- | ------- | ------------------------------------------------- |
+| `BOT_TOKEN`         | bot            |         | Token from @BotFather                             |
+| `LOG_LEVEL`         |                | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
+| `POSTGRES_PASSWORD` | Docker Compose |         | Password for the local database                   |
+
+## Run
+
+Use a separate terminal for each:
+
+```powershell
+cd backend; python -m app.bot.main              # bot: goes online with the token in .env
+cd backend; uvicorn app.main:app --reload       # API: http://127.0.0.1:8000/docs
+cd frontend; npm run dev                        # Mini App: http://localhost:5173
+docker compose up -d                            # PostgreSQL and Redis
+```
+
+Run only one bot process per token. Use a separate test bot for development.
+
+## Checks
+
+The tests need no token, network or database.
+
+```powershell
+cd backend
+pytest --cov
+ruff check .
+ruff format --check .
+mypy
+```
+
+```powershell
+cd frontend
+npm test
+npm run build
+```
+
+## License
+
+[MIT](LICENSE)

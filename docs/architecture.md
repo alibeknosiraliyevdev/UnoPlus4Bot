@@ -1,6 +1,6 @@
 # Architecture
 
-Status: phase 2. Sections marked *planned* describe the target, not existing code.
+Status: phase 3. Sections marked *planned* describe the target, not existing code.
 
 ## Starting point
 
@@ -36,6 +36,18 @@ flowchart LR
 4. Load the state, let the engine validate and apply the action, and save the new state.
 5. Release the lock and publish an event. Each API worker sends its players their own view.
 
+### Game engine
+
+`UnoGame` holds one game. Each action returns a list of public events, or raises `GameRuleError` with
+a code and changes nothing. Three outputs have different audiences:
+
+- `view_for(player)`: what that player may see. Safe to send to them.
+- Events: public facts. Safe to send to everyone.
+- `to_dict()`: the full secret state, for Redis and `games.snapshot` only.
+
+The API list in the plan has no way to keep a drawn card, so phase 6 also needs a `pass` endpoint. It
+also needs one to catch a player who forgot to call UNO.
+
 ## Directory structure
 
 `*` marks what exists now. Other folders are created in the phase that fills them.
@@ -53,7 +65,7 @@ backend/
     models/            * database tables
     migrations/        * Alembic
     repositories/        phase 5, with the first code that reads data
-    game_engine/         phase 3
+    game_engine/       * rules of UNO, see game-rules.md
     api/v1/              phase 6
     schemas/             phase 6
     services/            phase 6
@@ -209,7 +221,8 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 
 - **Quick play** is on the planned home screen but has no rules or API: match with strangers, or
   start a room at once? Needed by phase 6.
-- **Inactive players:** how long is a turn, and what happens when it runs out? Needed by phase 3.
+- **Leaving during a game:** does a player who leaves keep their seat and time out every turn, or are
+  they removed? The engine supports only the first. Needed by phase 6.
 - **Deployment without Docker:** development does not use it. Decide in phase 12 how the server runs
   the services.
 - **Redis on Windows:** it has no official Windows build, so phase 8 needs an alternative for
@@ -218,4 +231,5 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 ## Decided
 
 - A game is one round.
+- A decision has 30 seconds. Then the player draws one card and loses the turn.
 - Local development does not use Docker.

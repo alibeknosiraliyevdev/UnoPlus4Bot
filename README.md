@@ -2,8 +2,9 @@
 
 A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
 
-**Status:** phase 2 of 12. The database schema is ready. The bot answers `/start` and `/help`, the
-API has a health check, and the Mini App shows a placeholder. There is no game yet.
+**Status:** phase 3 of 12. The database schema and the game engine are ready, but players cannot reach
+them yet: the bot answers `/start` and `/help`, the API has a health check, and the Mini App shows a
+placeholder.
 
 | Part       | Technology                            |
 | ---------- | ------------------------------------- |
@@ -11,7 +12,8 @@ API has a health check, and the Mini App shows a placeholder. There is no game y
 | `frontend` | React, TypeScript, Vite, Tailwind CSS |
 | Database   | PostgreSQL, SQLAlchemy 2, Alembic     |
 
-See [docs/architecture.md](docs/architecture.md) for the design, roadmap and risks.
+See [docs/architecture.md](docs/architecture.md) for the design, roadmap and risks, and
+[docs/game-rules.md](docs/game-rules.md) for the exact rules.
 
 ## Setup
 

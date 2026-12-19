@@ -1,0 +1,27 @@
+"""What happened in a game. Events hold only public facts, so anyone may see them."""
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any
+
+
+class EventType(StrEnum):
+    STARTED = "started"
+    PLAYED = "played"
+    COLOR_CHOSEN = "color_chosen"
+    DREW = "drew"
+    PASSED = "passed"
+    SKIPPED = "skipped"
+    REVERSED = "reversed"
+    UNO_CALLED = "uno_called"
+    UNO_CAUGHT = "uno_caught"
+    CHALLENGED = "challenged"
+    TIMED_OUT = "timed_out"
+    FINISHED = "finished"
+
+
+@dataclass(frozen=True, slots=True)
+class Event:
+    type: EventType
+    player: int
+    data: dict[str, Any] = field(default_factory=dict)

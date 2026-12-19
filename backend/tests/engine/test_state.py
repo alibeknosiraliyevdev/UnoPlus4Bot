@@ -1,0 +1,138 @@
+import json
+import subprocess
+import sys
+from dataclasses import asdict
+from random import Random
+
+import pytest
+
+from app.game_engine import ErrorCode, GameRuleError, Phase, UnoGame
+from engine.helpers import A, B, Color, card_id, make_game, play
+
+
+def act_randomly(game: UnoGame, rng: Random) -> None:
+    """Make one legal move. Sometimes forget UNO, catch someone or run out of time."""
+    player = game.current_player
+    if game.uno_pending is not None and rng.random() < 0.5:
+        caller = rng.choice(game.players)
+        (game.call_uno if caller == game.uno_pending else game.catch_uno)(caller)
+        return
+    if rng.random() < 0.05:
+        game.timeout()
+        return
+    match game.phase:
+        case Phase.CHOOSE_COLOR:
+            game.choose_color(player, rng.choice(list(Color)))
+        case Phase.CHALLENGE:
+            rng.choice([game.accept_draw_four, game.challenge_draw_four])(player)
+        case _:
+            playable = game.view_for(player).playable_card_ids
+            if playable and rng.random() < 0.9:
+                game.play(player, rng.choice(playable))
+            elif game.phase is Phase.AFTER_DRAW:
+                game.pass_turn(player)
+            else:
+                game.draw(player)
+
+
+@pytest.mark.parametrize("players", range(2, 11))
+def test_random_games_stay_consistent_and_finish(players: int) -> None:
+    for seed in range(20):
+        rng = Random(f"{players}-{seed}")
+        game, _ = UnoGame.start(range(1, players + 1), rng)
+        for _ in range(20_000):
+            if game.phase is Phase.FINISHED:
+                break
+            decision = game.decision
+            act_randomly(game, rng)
+            # Loading checks that all 108 cards exist exactly once.
+            saved = json.loads(json.dumps(game.to_dict()))
+            assert UnoGame.from_dict(saved) == game
+            assert game.decision >= decision
+            assert (game.color is None) == (
+                game.phase is Phase.CHOOSE_COLOR
+                or (game.winner is not None and game.top_card.is_wild)
+            )
+        results = game.results()  # raises if the game did not finish
+        assert results[0].player == game.winner
+        assert [r.placement for r in results].count(1) == 1
+        assert results[0].score == sum(r.hand_points for r in results)
+
+
+def test_restored_game_continues() -> None:
+    game = make_game("w4 r1 b2", "b3 r4")
+    play(game, A, "w4", Color.BLUE)
+
+    restored = UnoGame.from_dict(json.loads(json.dumps(game.to_dict())))
+
+    assert restored.challenge_draw_four(B)[0].data == {"successful": True}
+
+
+def test_damaged_save_is_rejected() -> None:
+    data = make_game("r1 r2", "r3 r4").to_dict()
+    data["draw_pile"][0] = data["draw_pile"][1]
+
+    with pytest.raises(ValueError, match="every card exactly once"):
+        UnoGame.from_dict(data)
+
+
+def test_view_shows_only_the_players_own_cards() -> None:
+    game = make_game("r1 b2", "r3 r4 g9", draws="y7")
+
+    view = game.view_for(B)
+
+    assert view.hand == game.hands[B]
+    assert view.card_counts == {A: 2, B: 3}
+    assert view.playable_card_ids == []
+    shown = {card["id"] for card in [*asdict(view)["hand"], asdict(view)["top_card"]]}
+    hidden = {card.id for card in [*game.hands[A], *game.draw_pile]}
+    assert not shown & hidden
+
+
+def test_view_lists_playable_cards_for_the_current_player() -> None:
+    game = make_game("r1 b2 w", "r3 r4", draws="r9")
+    assert set(game.view_for(A).playable_card_ids) == {
+        card_id(game, A, "r1"),
+        card_id(game, A, "w"),
+    }
+
+    game.draw(A)
+
+    assert game.view_for(A).playable_card_ids == [card_id(game, A, "r9")]
+
+
+def test_view_does_not_reveal_a_bluff() -> None:
+    honest, bluff = make_game("w4 b1 b2", "r3 r4"), make_game("w4 r1 b2", "r3 r4")
+    events = [game.play(A, card_id(game, A, "w4"), Color.BLUE) for game in (honest, bluff)]
+
+    assert honest.view_for(B) == bluff.view_for(B)
+    assert events[0] == events[1]
+
+
+def test_changing_a_view_does_not_change_the_game() -> None:
+    game = make_game("r1 r2", "r3 r4")
+
+    game.view_for(A).hand.clear()
+
+    assert len(game.hands[A]) == 2
+
+
+def test_strangers_have_no_view() -> None:
+    with pytest.raises(GameRuleError) as caught:
+        make_game("r1 r2", "r3 r4").view_for(99)
+
+    assert caught.value.code is ErrorCode.UNKNOWN_PLAYER
+
+
+def test_engine_uses_only_itself_and_the_standard_library() -> None:
+    code = (
+        "import sys; before = set(sys.modules); import app.game_engine;"
+        "new = {name for name in sys.modules if name not in before};"
+        "print(*sorted(name for name in new if name.split('.')[0] not in sys.stdlib_module_names))"
+    )
+    output = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout.split()
+
+    assert output
+    assert all(name == "app" or name.startswith("app.game_engine") for name in output)

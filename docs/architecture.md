@@ -1,6 +1,6 @@
 # Architecture
 
-Status: phase 3. Sections marked *planned* describe the target, not existing code.
+Status: phase 5. Sections marked *planned* describe the target, not existing code.
 
 ## Starting point
 
@@ -48,6 +48,18 @@ a code and changes nothing. Three outputs have different audiences:
 The API list in the plan has no way to keep a drawn card, so phase 6 also needs a `pass` endpoint. It
 also needs one to catch a player who forgot to call UNO.
 
+### Rooms and invitations
+
+- `/uno` reuses the user's open private room, or the group's active room, instead of piling up new ones.
+- An invitation is an 8-character code. Its link opens the chat with the bot
+  (`t.me/<bot>?start=<code>`), and the bot adds the user to the room. Once a main Mini App is set up in
+  @BotFather, links switch to `startapp` by themselves.
+- Row locks (and an advisory lock per group) make simultaneous commands take turns, so a room cannot
+  overfill and a group cannot get two rooms.
+- Data is committed before the bot replies, so a user never gets a link to a room that was not saved.
+- The functions that announce the start and the result of a game exist, but nothing calls them until
+  games can be played (phase 8).
+
 ## Directory structure
 
 `*` marks what exists now. Other folders are created in the phase that fills them.
@@ -59,16 +71,19 @@ backend/
     config.py          * settings
     bot/
       main.py          * bot process
-      handlers/        * /start, /help
-      keyboards/         phase 5
-      services/          phase 5
+      handlers/        * one module per feature
+      keyboards/       * inline buttons
+      services/        * invitation links, notifications
+      middleware.py    * registers the sender
+      texts.py         * everything the bot says
     models/            * database tables
     migrations/        * Alembic
-    repositories/        phase 5, with the first code that reads data
+    database.py        * sessions
+    repositories/      * queries
     game_engine/       * rules of UNO, see game-rules.md
     api/v1/              phase 6
     schemas/             phase 6
-    services/            phase 6
+    services/          * business logic shared by the bot and the API
     realtime/            phase 8
   scripts/dev_db.py    * local database without Docker
   tests/               * backend tests

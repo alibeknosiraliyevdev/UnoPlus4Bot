@@ -1,0 +1,56 @@
+"""Opening and joining rooms."""
+
+from aiogram import Bot, F, Router
+from aiogram.enums import ChatType
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.types import Message
+
+from app.bot import texts
+from app.bot.keyboards import rooms as keyboards
+from app.bot.services.links import invitation_link
+from app.bot.services.notifications import notify
+from app.database import Sessions
+from app.models import User
+from app.services import rooms
+
+
+async def handle_private_uno(message: Message, bot: Bot, user: User, sessions: Sessions) -> None:
+    async with sessions.begin() as db:
+        info = await rooms.open_private_room(db, user.id)
+    link = await invitation_link(bot, info.code)
+    await message.answer(texts.private_room(info, link), reply_markup=keyboards.share(link))
+
+
+async def handle_group_uno(message: Message, bot: Bot, user: User, sessions: Sessions) -> None:
+    async with sessions.begin() as db:
+        info = await rooms.open_group_room(db, user.id, message.chat.id)
+    link = await invitation_link(bot, info.code)
+    await message.answer(texts.group_room(info), reply_markup=keyboards.join(link))
+
+
+async def handle_invitation(
+    message: Message, command: CommandObject, bot: Bot, user: User, sessions: Sessions
+) -> None:
+    """The user followed an invitation link to the chat with the bot."""
+    try:
+        async with sessions.begin() as db:
+            info = await rooms.join_room(db, user.id, command.args or "")
+            owner = await db.get_one(User, info.room.owner_id)
+    except rooms.RoomError as error:
+        await message.answer(texts.JOIN_ERRORS[error.code])
+        return
+    await message.answer(texts.joined(info, info.is_new))
+    if info.is_new:
+        # In a private chat, the chat ID is the user's Telegram ID.
+        chat_id = info.room.telegram_chat_id or owner.telegram_id
+        await notify(bot, chat_id, texts.player_joined(user, info))
+
+
+def create_router() -> Router:
+    router = Router(name="rooms")
+    private = F.chat.type == ChatType.PRIVATE
+    group = F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP})
+    router.message.register(handle_invitation, CommandStart(deep_link=True), private)
+    router.message.register(handle_private_uno, Command("uno"), private)
+    router.message.register(handle_group_uno, Command("uno"), group)
+    return router

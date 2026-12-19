@@ -1,19 +1,18 @@
-"""Commands that are not tied to a game."""
+"""Greeting and help."""
 
 from aiogram import Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
-START_TEXT = "Salom! Men UNO botiman. O'yin hali tayyorlanmoqda.\n\nBuyruqlar: /help"
-HELP_TEXT = "/start - botni ishga tushirish\n/help - buyruqlar ro'yxati"
+from app.bot import texts
 
 
 async def handle_start(message: Message) -> None:
-    await message.answer(START_TEXT)
+    await message.answer(texts.START)
 
 
 async def handle_help(message: Message) -> None:
-    await message.answer(HELP_TEXT)
+    await message.answer(texts.HELP)
 
 
 def create_router() -> Router:

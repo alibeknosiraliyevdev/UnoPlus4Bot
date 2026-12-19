@@ -6,28 +6,55 @@ import logging
 import sys
 
 from aiogram import Bot, Dispatcher
+from aiogram.types import BotCommand
 from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.bot.handlers import common
-from app.config import Settings
+from app.bot import texts
+from app.bot.handlers import common, errors, rooms, statistics
+from app.bot.middleware import RegisterUser
+from app.config import DatabaseSettings, Settings
+from app.database import Sessions, create_sessions
+
+logger = logging.getLogger(__name__)
 
 
-def create_dispatcher() -> Dispatcher:
-    dispatcher = Dispatcher()
-    dispatcher.include_router(common.create_router())
+def create_dispatcher(sessions: Sessions) -> Dispatcher:
+    dispatcher = Dispatcher(sessions=sessions)
+    # Invitations in `rooms` must be checked before the plain /start in `common`.
+    for module in (rooms, statistics, common):
+        router = module.create_router()
+        router.message.middleware(RegisterUser())
+        dispatcher.include_router(router)
+    dispatcher.errors.register(errors.handle_error)
     return dispatcher
 
 
-async def run(settings: Settings) -> None:
+async def run(settings: Settings, database: DatabaseSettings) -> int:
     """Receive updates by long polling until stopped."""
-    dispatcher = create_dispatcher()
-    async with Bot(token=settings.bot_token.get_secret_value()) as bot:
-        await dispatcher.start_polling(bot)
+    engine = create_async_engine(database.url)
+    try:
+        try:
+            async with engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+        except OSError:
+            logger.error("Database is not reachable. Run: python -m scripts.dev_db start")
+            return 1
+        dispatcher = create_dispatcher(create_sessions(engine))
+        async with Bot(token=settings.bot_token.get_secret_value()) as bot:
+            await bot.set_my_commands(
+                [BotCommand(command=name, description=d) for name, d in texts.COMMANDS.items()]
+            )
+            await dispatcher.start_polling(bot)
+    finally:
+        await engine.dispose()
+    return 0
 
 
 def main() -> int:
     try:
-        settings = Settings()
+        settings, database = Settings(), DatabaseSettings()
     except ValidationError as error:
         print(f"Invalid configuration, see .env.example.\n{error}", file=sys.stderr)
         return 1
@@ -37,7 +64,7 @@ def main() -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(run(settings))
+        return asyncio.run(run(settings, database))
     return 0
 
 

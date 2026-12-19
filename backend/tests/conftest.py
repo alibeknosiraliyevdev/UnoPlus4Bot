@@ -1,58 +1,34 @@
-from collections.abc import AsyncGenerator
+import asyncio
+from collections.abc import AsyncGenerator, AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
-from aiogram.methods import SendMessage, TelegramMethod
-from aiogram.types import Chat, Message
+from aiogram.exceptions import TelegramForbiddenError
+from aiogram.methods import GetMe, SendMessage, SetMyCommands, TelegramMethod
+from aiogram.types import BotFullInfo, Chat, Message
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import URL, NullPool, text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker as sessionmaker
 
 from app.config import DatabaseSettings, Settings
+from app.database import Sessions
 
 FAKE_TOKEN = "123456:fake-token-for-tests"
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 
-class RecordingSession(BaseSession):
-    """Records outgoing messages instead of calling Telegram."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.sent: list[SendMessage] = []
-
-    async def make_request(
-        self,
-        bot: Bot,
-        method: TelegramMethod[Any],
-        timeout: int | None = None,  # noqa: ASYNC109 - signature set by aiogram
-    ) -> Any:
-        assert isinstance(method, SendMessage), f"unexpected API call: {method!r}"
-        assert isinstance(method.chat_id, int)
-        self.sent.append(method)
-        return Message(
-            message_id=len(self.sent),
-            date=datetime.now(UTC),
-            chat=Chat(id=method.chat_id, type="private"),
-            text=method.text,
-        )
-
-    async def stream_content(self, *args: Any, **kwargs: Any) -> AsyncGenerator[bytes, None]:
-        raise AssertionError("tests must not download files")
-        yield b""
-
-    async def close(self) -> None:
-        pass
-
-
-@pytest.fixture
-def session() -> RecordingSession:
-    return RecordingSession()
-
-
-@pytest.fixture
-def bot(session: RecordingSession) -> Bot:
-    return Bot(token=FAKE_TOKEN, session=session)
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark tests that need PostgreSQL, so `-m "not database"` can skip them."""
+    for item in items:
+        if "alembic_config" in getattr(item, "fixturenames", ()):
+            item.add_marker("database")
 
 
 @pytest.fixture(autouse=True)
@@ -64,3 +40,145 @@ def env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     for settings in (Settings, DatabaseSettings):
         monkeypatch.setitem(settings.model_config, "env_file", path)
     return path
+
+
+# Telegram
+
+
+class FakeTelegram(BaseSession):
+    """Records outgoing messages instead of calling Telegram."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.sent: list[SendMessage] = []
+        self.commands: list[str] = []
+        self.blocked_by: set[int] = set()
+        self.has_main_web_app = False
+
+    async def make_request(
+        self,
+        bot: Bot,
+        method: TelegramMethod[Any],
+        timeout: int | None = None,  # noqa: ASYNC109 - signature set by aiogram
+    ) -> Any:
+        match method:
+            case GetMe():
+                return BotFullInfo(
+                    id=bot.id,
+                    is_bot=True,
+                    first_name="UNO",
+                    username="TestUnoBot",
+                    has_main_web_app=self.has_main_web_app,
+                    can_join_groups=True,
+                    can_read_all_group_messages=False,
+                    supports_guest_queries=False,
+                    supports_inline_queries=False,
+                    needs_inline_query_location=False,
+                    can_connect_to_business=False,
+                    has_topics_enabled=False,
+                    allows_users_to_create_topics=False,
+                    has_topic_sidebar=False,
+                    can_manage_bots=False,
+                    supports_join_request_queries=False,
+                )
+            case SetMyCommands():
+                self.commands = [command.command for command in method.commands]
+                return True
+            case SendMessage():
+                assert isinstance(method.chat_id, int)
+                if method.chat_id in self.blocked_by:
+                    raise TelegramForbiddenError(method, "bot was blocked by the user")
+                self.sent.append(method)
+                return Message(
+                    message_id=len(self.sent),
+                    date=datetime.now(UTC),
+                    chat=Chat(id=method.chat_id, type="private"),
+                    text=method.text,
+                )
+        raise AssertionError(f"unexpected API call: {method!r}")
+
+    async def stream_content(self, *args: Any, **kwargs: Any) -> AsyncGenerator[bytes, None]:
+        raise AssertionError("tests must not download files")
+        yield b""
+
+    async def close(self) -> None:
+        pass
+
+
+@pytest.fixture
+def telegram() -> FakeTelegram:
+    return FakeTelegram()
+
+
+@pytest.fixture
+def bot(telegram: FakeTelegram) -> Bot:
+    return Bot(token=FAKE_TOKEN, session=telegram)
+
+
+# Database
+
+
+async def _execute_on_server(server: URL, statement: str) -> None:
+    engine = create_async_engine(server, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+    async with engine.connect() as connection:
+        await connection.execute(text(statement))
+    await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def alembic_config() -> Iterator[Config]:
+    """Alembic pointed at a new, empty database that is dropped after the tests."""
+    server = DatabaseSettings().url
+    name = f"uno_test_{uuid4().hex}"
+    try:
+        asyncio.run(_execute_on_server(server, f"CREATE DATABASE {name}"))
+    except OSError as error:
+        pytest.fail(f"PostgreSQL is not reachable, run `python -m scripts.dev_db start`: {error}")
+    config = Config(ALEMBIC_INI)
+    config.attributes["url"] = server.set(database=name)
+    yield config
+    asyncio.run(_execute_on_server(server, f"DROP DATABASE {name} WITH (FORCE)"))
+
+
+@pytest.fixture(scope="session")
+def database_url(alembic_config: Config) -> URL:
+    """The test database with all migrations applied."""
+    command.upgrade(alembic_config, "head")
+    url = alembic_config.attributes["url"]
+    assert isinstance(url, URL)
+    return url
+
+
+@pytest.fixture
+async def connection(database_url: URL) -> AsyncIterator[AsyncConnection]:
+    """A connection whose changes are rolled back after the test."""
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with engine.connect() as connection:
+        transaction = await connection.begin()
+        yield connection
+        await transaction.rollback()
+    await engine.dispose()
+
+
+@pytest.fixture
+def sessions(connection: AsyncConnection) -> Sessions:
+    """Session factory for code that commits; the commits are undone after the test."""
+    return sessionmaker(
+        connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
+    )
+
+
+@pytest.fixture
+async def db(sessions: Sessions) -> AsyncIterator[AsyncSession]:
+    async with sessions() as session:
+        yield session
+
+
+@pytest.fixture
+async def committed_sessions(database_url: URL) -> AsyncIterator[Sessions]:
+    """Sessions with their own connections, for concurrency tests. Clears all data afterwards."""
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    yield sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE users CASCADE"))
+    await engine.dispose()

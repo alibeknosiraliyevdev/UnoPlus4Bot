@@ -2,9 +2,8 @@
 
 A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
 
-**Status:** phase 3 of 12. The database schema and the game engine are ready, but players cannot reach
-them yet: the bot answers `/start` and `/help`, the API has a health check, and the Mini App shows a
-placeholder.
+**Status:** phase 5 of 12. The bot registers players, opens rooms, and lets friends join by link. The
+game engine is ready, but a game cannot be started yet: that needs the API and the Mini App.
 
 | Part       | Technology                            |
 | ---------- | ------------------------------------- |
@@ -38,6 +37,15 @@ Then fill in `.env`:
 | `POSTGRES_PASSWORD` | database       |         | Any password, chosen before the first start       |
 | `POSTGRES_PORT`     |                | `5433`  | Port of the local database                        |
 
+## Bot commands
+
+| Command        | Private chat                              | Group                             |
+| -------------- | ----------------------------------------- | --------------------------------- |
+| `/uno`         | Opens your room and gives an invitation   | Opens one shared room for the group |
+| `/profile`     | Your results                              | Same                              |
+| `/leaderboard` | Top 10 players                            | Same                              |
+| `/help`        | Commands and how to play                  | Same                              |
+
 ## Database
 
 ```powershell
@@ -69,9 +77,8 @@ Run only one bot process per token. Use a separate test bot for development.
 
 ## Checks
 
-The tests need no token or network. Those in `tests/database` need the local database to be running;
-they create a temporary database and drop it afterwards. To skip them, add
-`--ignore tests/database`.
+The tests need no token or network. Many need the local database to be running; they create a
+temporary database and drop it afterwards. To skip those, run `pytest -m "not database"`.
 
 ```powershell
 cd backend

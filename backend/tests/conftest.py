@@ -17,7 +17,7 @@ from sqlalchemy import URL, NullPool, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
 from sqlalchemy.ext.asyncio import async_sessionmaker as sessionmaker
 
-from app.config import DatabaseSettings, Settings
+from app.config import ApiSettings, DatabaseSettings, Settings
 from app.database import Sessions
 
 FAKE_TOKEN = "123456:fake-token-for-tests"
@@ -34,10 +34,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 @pytest.fixture(autouse=True)
 def env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """Keep every test away from the real `.env`; return the path read instead."""
-    for name in ("BOT_TOKEN", "LOG_LEVEL", "POSTGRES_PASSWORD", "POSTGRES_PORT"):
+    for name in ("BOT_TOKEN", "JWT_SECRET", "LOG_LEVEL", "POSTGRES_PASSWORD", "POSTGRES_PORT"):
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
-    for settings in (Settings, DatabaseSettings):
+    for settings in (Settings, ApiSettings, DatabaseSettings):
         monkeypatch.setitem(settings.model_config, "env_file", path)
     return path
 

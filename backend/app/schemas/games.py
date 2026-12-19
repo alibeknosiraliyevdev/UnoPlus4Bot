@@ -1,0 +1,74 @@
+from datetime import UTC, datetime
+from typing import Self
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.game_engine import Card, Color, Phase, Value
+from app.schemas.users import PublicUser
+
+
+class GameAction(BaseModel):
+    action_id: UUID = Field(
+        description="New for each action. Send the same one again when repeating a failed request."
+    )
+
+
+class PlayCard(GameAction):
+    card_id: int
+    color: Color | None = Field(None, description="Only for wild cards; can also be chosen later")
+
+
+class ChooseColor(GameAction):
+    color: Color
+
+
+class AnswerDrawFour(GameAction):
+    accept: bool = Field(False, description="Draw four cards instead of challenging")
+
+
+class CardOut(BaseModel):
+    id: int
+    value: Value
+    color: Color | None
+
+    @classmethod
+    def of(cls, card: Card) -> Self:
+        return cls(id=card.id, value=card.value, color=card.color)
+
+
+class GamePlayerOut(PublicUser):
+    card_count: int
+
+
+class ResultOut(BaseModel):
+    user_id: int
+    placement: int
+    score: int
+
+
+class GameOut(BaseModel):
+    """The game as one player sees it. Other players' cards are only counted."""
+
+    id: UUID
+    room_id: UUID
+    phase: Phase
+    players: list[GamePlayerOut] = Field(description="In seating order")
+    hand: list[CardOut]
+    playable_card_ids: list[int]
+    top_card: CardOut
+    color: Color | None
+    draw_pile_count: int
+    current_player_id: int
+    direction: int = Field(description="1 in seating order, -1 against it")
+    decision: int = Field(description="Grows with each new decision; ignore older states")
+    seconds_left: float | None
+    uno_pending_player_id: int | None = Field(description="Has not called UNO and can be caught")
+    results: list[ResultOut] | None = Field(description="Set once the game is over")
+
+
+def seconds_until(deadline: datetime | None) -> float | None:
+    """Time left instead of a point in time, because the player's clock may be wrong."""
+    if deadline is None:
+        return None
+    return max(0.0, round((deadline - datetime.now(UTC)).total_seconds(), 1))

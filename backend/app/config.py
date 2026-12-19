@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 from aiogram.utils.token import TokenValidationError, validate_token
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -13,7 +13,7 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    """Settings of the bot process."""
+    """Settings shared by the bot and the API."""
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
@@ -34,6 +34,10 @@ class Settings(BaseSettings):
         except TokenValidationError:
             raise ValueError("not a valid Telegram bot token") from None
         return value
+
+
+class ApiSettings(Settings):
+    jwt_secret: SecretStr = Field(min_length=32)
 
 
 class DatabaseSettings(BaseSettings):

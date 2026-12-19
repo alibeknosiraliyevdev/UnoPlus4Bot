@@ -4,7 +4,8 @@ from collections.abc import Sequence
 
 from app.game_engine import PlayerResult
 from app.models import User, UserStatistics
-from app.services.rooms import RoomErrorCode, RoomInfo
+from app.services.errors import RoomErrorCode
+from app.services.rooms import RoomInfo
 
 COMMANDS = {
     "uno": "o'yin xonasini ochish",

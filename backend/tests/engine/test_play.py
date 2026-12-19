@@ -405,3 +405,86 @@ def test_decision_number_tells_timers_apart() -> None:
 
     assert after_play > start
     assert game.decision == after_play  # calling UNO gives the next player no extra time
+
+
+# Leaving
+
+
+def test_leaving_on_your_turn_passes_it_on() -> None:
+    game = make_game("r1 r2", "r3 r4", "r6 r7")
+    cards = len(game.draw_pile)
+
+    events = game.remove_player(A)
+
+    assert [event.type for event in events] == [EventType.LEFT]
+    assert (game.players, game.current_player, game.phase) == ([B, C], B, Phase.PLAY)
+    assert len(game.draw_pile) == cards + 2
+    refuses(game, ErrorCode.UNKNOWN_PLAYER, "remove_player", A)
+
+
+def test_leaving_on_your_turn_follows_the_direction() -> None:
+    game = make_game("rr r1 r2", "r3 r4", "r6 r7", "r8 r9")
+    play(game, A, "rr")
+
+    game.remove_player(4)
+
+    assert game.current_player == C
+
+
+@pytest.mark.parametrize("leaver", [A, C])
+def test_leaving_on_another_turn_changes_nothing_else(leaver: int) -> None:
+    game = make_game("r1 r2", "r3 r4", "r6 r7")
+    play(game, A, "r1")
+    decision = game.decision
+
+    game.remove_player(leaver)
+
+    assert (game.current_player, game.decision) == (B, decision)
+    refuses(game, ErrorCode.NOBODY_TO_CATCH, "catch_uno", B) if leaver == A else game.catch_uno(B)
+
+
+def test_last_player_wins_when_the_others_leave() -> None:
+    game = make_game("r1 r2", "r3 r4", "r6 r7")
+    game.remove_player(C)
+
+    events = game.remove_player(A)
+
+    assert events[-1].type is EventType.FINISHED
+    assert [(r.player, r.placement, r.score) for r in game.results()] == [
+        (B, 1, 0),
+        (A, 2, 0),
+        (C, 3, 0),
+    ]
+    refuses(game, ErrorCode.GAME_FINISHED, "remove_player", B)
+
+
+@pytest.mark.parametrize(("leaver", "current"), [(A, B), (B, C)])
+def test_leaving_cancels_an_open_draw_four(leaver: int, current: int) -> None:
+    game = make_game("w4 r1 b2", "r3 r4", "r6 r7")
+    play(game, A, "w4", Color.BLUE)
+
+    game.remove_player(leaver)
+
+    assert (game.current_player, game.phase, game.color) == (current, Phase.PLAY, Color.BLUE)
+    assert sorted(counts(game)) == [2, 2]
+
+
+def test_bystander_leaving_keeps_an_open_draw_four() -> None:
+    game = make_game("w4 r1 b2", "r3 r4", "r6 r7")
+    play(game, A, "w4", Color.BLUE)
+
+    game.remove_player(C)
+
+    assert game.phase is Phase.CHALLENGE
+    assert game.challenge_draw_four(B)[0].data == {"successful": True}
+    assert counts(game) == [6, 2]
+
+
+@pytest.mark.parametrize("wild", ["w", "w4"])
+def test_leaving_while_choosing_a_color_picks_one(wild: str) -> None:
+    game = make_game(f"{wild} g1 g2", "r3 r4", "r6 r7")
+    play(game, A, wild)
+
+    game.remove_player(A)
+
+    assert (game.current_player, game.phase, game.color) == (B, Phase.PLAY, Color.GREEN)

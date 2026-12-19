@@ -11,7 +11,7 @@ from engine.helpers import A, B, Color, card_id, make_game, play
 
 
 def act_randomly(game: UnoGame, rng: Random) -> None:
-    """Make one legal move. Sometimes forget UNO, catch someone or run out of time."""
+    """Make one legal move. Sometimes forget UNO, catch someone, run out of time or leave."""
     player = game.current_player
     if game.uno_pending is not None and rng.random() < 0.5:
         caller = rng.choice(game.players)
@@ -19,6 +19,9 @@ def act_randomly(game: UnoGame, rng: Random) -> None:
         return
     if rng.random() < 0.05:
         game.timeout()
+        return
+    if rng.random() < 0.002:
+        game.remove_player(rng.choice(game.players))
         return
     match game.phase:
         case Phase.CHOOSE_COLOR:
@@ -56,7 +59,9 @@ def test_random_games_stay_consistent_and_finish(players: int) -> None:
         results = game.results()  # raises if the game did not finish
         assert results[0].player == game.winner
         assert [r.placement for r in results].count(1) == 1
-        assert results[0].score == sum(r.hand_points for r in results)
+        assert {r.player for r in results} == set(range(1, players + 1))
+        assert max(r.placement for r in results) <= players
+        assert results[0].score == sum(r.hand_points for r in results[1:])
 
 
 def test_restored_game_continues() -> None:

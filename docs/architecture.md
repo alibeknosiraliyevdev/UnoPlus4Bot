@@ -1,6 +1,6 @@
 # Architecture
 
-Status: phase 5. Sections marked *planned* describe the target, not existing code.
+Status: phase 6. Sections marked *planned* describe the target, not existing code.
 
 ## Starting point
 
@@ -28,14 +28,6 @@ flowchart LR
 - The server decides everything. Clients send intentions and get a view of the game that contains
   their own cards and only the card counts of others.
 
-### How a game action is processed (planned)
-
-1. Authenticate the player and check that they belong to the game.
-2. Take the per-game lock in Redis.
-3. Return the earlier result if this action ID was already processed.
-4. Load the state, let the engine validate and apply the action, and save the new state.
-5. Release the lock and publish an event. Each API worker sends its players their own view.
-
 ### Game engine
 
 `UnoGame` holds one game. Each action returns a list of public events, or raises `GameRuleError` with
@@ -45,8 +37,31 @@ a code and changes nothing. Three outputs have different audiences:
 - Events: public facts. Safe to send to everyone.
 - `to_dict()`: the full secret state, for Redis and `games.snapshot` only.
 
-The API list in the plan has no way to keep a drawn card, so phase 6 also needs a `pass` endpoint. It
-also needs one to catch a player who forgot to call UNO.
+### How a game action is processed
+
+1. Check the session token and load the user.
+2. Lock the game's room row. Joining, leaving, starting and playing all take this lock first, so
+   changes to a room and its game happen one at a time.
+3. Check that the user plays in this game. To anyone else the game does not exist.
+4. If the 30 seconds are over, apply the timeout.
+5. If this player already sent the same `action_id`, return the current state. Otherwise let the engine
+   apply the action.
+6. Save the state, a history row and, at the end of a game, the results and statistics, in one
+   transaction that commits before the response is sent.
+
+Until phase 8 nothing watches the clock: a timeout is applied when a player next asks for the game.
+
+### API
+
+The interactive list is at `/docs` while the API runs. Differences from the plan:
+
+- Added `POST /games/{id}/pass` (keep a drawn card), `POST /games/{id}/catch` (report a forgotten UNO)
+  and `GET /rooms/by-code/{code}` (the Mini App receives only a code when it opens).
+- `POST /rooms/{id}/join` needs the invitation code, so knowing an ID is not enough to enter.
+- `POST /rooms` creates private rooms. Group rooms come from `/uno` in the group.
+
+Sign-in exchanges Telegram's signed `initData`, at most one hour old, for a token valid 12 hours. Every
+error has the form `{"error": {"code": ..., "details": ...}}`.
 
 ### Rooms and invitations
 
@@ -81,8 +96,8 @@ backend/
     database.py        * sessions
     repositories/      * queries
     game_engine/       * rules of UNO, see game-rules.md
-    api/v1/              phase 6
-    schemas/             phase 6
+    api/v1/            * routes
+    schemas/           * request and response bodies
     services/          * business logic shared by the bot and the API
     realtime/            phase 8
   scripts/dev_db.py    * local database without Docker
@@ -162,6 +177,7 @@ erDiagram
         int snapshot_version
         timestamptz started_at
         timestamptz finished_at
+        timestamptz decision_deadline "null when over"
     }
     game_results {
         uuid game_id PK, FK
@@ -173,7 +189,8 @@ erDiagram
         bigint id PK
         uuid game_id FK "unique with sequence"
         int sequence
-        bigint user_id FK "null for system events"
+        bigint user_id FK "null for timeouts"
+        uuid action_id "unique with game and user"
         text event_type
         jsonb payload
         timestamptz created_at
@@ -188,9 +205,8 @@ erDiagram
 - Losses and win rate are calculated from `games_played` and `wins`, not stored.
 - `user_statistics` repeats what `game_results` implies, to keep the leaderboard fast. Both are
   written in one transaction.
-- Redis holds the active state. `games.snapshot` is the recovery copy, and `game_history` is the
-  event log.
-- `snapshot` and `game_history.payload` contain private cards and must never be returned as is.
+- `games.snapshot` is the state of the game, and `game_history` is the log of what changed it.
+- `snapshot` contains private cards and must never be returned as is.
 
 Rules the database enforces itself, so that a bug or a race cannot break them:
 
@@ -236,15 +252,14 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 
 - **Quick play** is on the planned home screen but has no rules or API: match with strangers, or
   start a room at once? Needed by phase 6.
-- **Leaving during a game:** does a player who leaves keep their seat and time out every turn, or are
-  they removed? The engine supports only the first. Needed by phase 6.
 - **Deployment without Docker:** development does not use it. Decide in phase 12 how the server runs
   the services.
-- **Redis on Windows:** it has no official Windows build, so phase 8 needs an alternative for
-  development.
+- **Redis:** it has no official Windows build, and PostgreSQL already holds game state and locks. Phase 8
+  could use PostgreSQL's LISTEN/NOTIFY for messages between processes and drop Redis entirely.
 
 ## Decided
 
 - A game is one round.
+- A player who leaves is removed from the game, and the last one remaining wins.
 - A decision has 30 seconds. Then the player draws one card and loses the turn.
 - Local development does not use Docker.

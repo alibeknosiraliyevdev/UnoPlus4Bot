@@ -77,6 +77,8 @@ class UnoGame:
     uno_called: bool = False
     # Has one card, did not call UNO and can be caught until the next turn starts.
     uno_pending: int | None = None
+    winner: int | None = None
+    left: list[int] = field(default_factory=list)  # players who left, in order
     rng: Random = field(default_factory=SystemRandom, repr=False, compare=False)
 
     # Starting a game
@@ -137,18 +139,11 @@ class UnoGame:
     def top_card(self) -> Card:
         return self.discard_pile[-1]
 
-    @property
-    def winner(self) -> int | None:
-        if self.phase is not Phase.FINISHED:
-            return None
-        return next(player for player, hand in self.hands.items() if not hand)
-
     def results(self) -> list[PlayerResult]:
         """Final standings, winner first."""
-        winner = self.winner
-        if winner is None:
+        if self.winner is None:
             raise ValueError("the game is not finished")
-        return standings(self.hands, winner)
+        return standings(self.hands, self.winner, self.left)
 
     def view_for(self, player: int) -> PlayerView:
         self._require_player(player)
@@ -305,6 +300,42 @@ class UnoGame:
                     events += self.pass_turn(player)
                 return [timed_out, *events]
 
+    def remove_player(self, player: int) -> list[Event]:
+        """Take out a player who left. Their cards go back into the draw pile.
+
+        The last player remaining wins. A Wild Draw Four waiting for an answer is cancelled if
+        either of its two players leaves.
+        """
+        self._require_player(player)
+        if self.phase is Phase.FINISHED:
+            raise GameRuleError(ErrorCode.GAME_FINISHED)
+        events = [Event(EventType.LEFT, player)]
+        if self.phase is Phase.CHOOSE_COLOR and player == self.current_player:
+            events += self.choose_color(player, self._most_common_color(player))
+        was_current = player == self.current_player
+        answers_draw_four = self.phase is Phase.CHALLENGE and (
+            was_current or player == self.players[self._seat_after(-1)]
+        )
+
+        seat = self.players.index(player)
+        next_player = self.players[self._seat_after()] if was_current else self.current_player
+        del self.players[seat]
+        self.seat = self.players.index(next_player)
+        self.draw_pile += self.hands.pop(player)
+        self.rng.shuffle(self.draw_pile)
+        self.left.append(player)
+        if self.uno_pending == player:
+            self.uno_pending = None
+        if was_current:
+            self.drawn_card = None
+            self.uno_called = False
+
+        if len(self.players) == 1:
+            return events + self._end(self.players[0])
+        if was_current or answers_draw_four:
+            self._wait_for(Phase.PLAY)
+        return events
+
     # Saving and loading
 
     def to_dict(self) -> dict[str, Any]:
@@ -324,6 +355,8 @@ class UnoGame:
             "was_bluff": self.was_bluff,
             "uno_called": self.uno_called,
             "uno_pending": self.uno_pending,
+            "winner": self.winner,
+            "left": list(self.left),
         }
 
     @classmethod
@@ -349,6 +382,8 @@ class UnoGame:
             was_bluff=data["was_bluff"],
             uno_called=data["uno_called"],
             uno_pending=data["uno_pending"],
+            winner=data["winner"],
+            left=list(data["left"]),
             rng=rng or SystemRandom(),
         )
 
@@ -430,10 +465,15 @@ class UnoGame:
         """End the game. A final draw card still counts: its cards raise the winner's score."""
         winner = self.current_player
         penalty = {Value.DRAW_TWO: 2, Value.WILD_DRAW_FOUR: 4}.get(last_card.value, 0)
-        events = []
+        events: list[Event] = []
         if penalty:
             events = self._give_cards(self.players[self._seat_after()], penalty)
+        return events + self._end(winner)
+
+    def _end(self, winner: int) -> list[Event]:
+        self.winner = winner
         self.drawn_card = None
         self.uno_called = False
+        self.uno_pending = None
         self._wait_for(Phase.FINISHED)
-        return [*events, Event(EventType.FINISHED, winner)]
+        return [Event(EventType.FINISHED, winner)]

@@ -1,11 +1,21 @@
 """Queries for rooms, members and invitations."""
 
 from collections.abc import Sequence
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import GamePlayer, GameRoom, RoomInvitation, RoomMode, RoomStatus, User
+from app.models import (
+    Game,
+    GamePlayer,
+    GameRoom,
+    GameStatus,
+    RoomInvitation,
+    RoomMode,
+    RoomStatus,
+    User,
+)
 
 
 async def lock_user(db: AsyncSession, user_id: int) -> None:
@@ -39,7 +49,13 @@ async def get_code(db: AsyncSession, room: GameRoom) -> str:
     return (await db.scalars(query.order_by(RoomInvitation.created_at).limit(1))).one()
 
 
-async def lock_room_by_code(db: AsyncSession, code: str) -> GameRoom | None:
+async def lock_room(db: AsyncSession, room_id: UUID) -> GameRoom | None:
+    """Every change to a room or its game takes this lock first, so changes happen one by one."""
+    query = select(GameRoom).where(GameRoom.id == room_id).with_for_update()
+    return (await db.scalars(query.execution_options(populate_existing=True))).one_or_none()
+
+
+async def find_room_by_code(db: AsyncSession, code: str) -> GameRoom | None:
     query = (
         select(GameRoom)
         .join(RoomInvitation, RoomInvitation.room_id == GameRoom.id)
@@ -47,7 +63,6 @@ async def lock_room_by_code(db: AsyncSession, code: str) -> GameRoom | None:
             RoomInvitation.code == code,
             RoomInvitation.expires_at.is_(None) | (RoomInvitation.expires_at > func.now()),
         )
-        .with_for_update(of=GameRoom)
     )
     return (await db.scalars(query)).one_or_none()
 
@@ -61,3 +76,19 @@ async def get_taken_seats(db: AsyncSession, room: GameRoom) -> Sequence[int]:
         GamePlayer.room_id == room.id, GamePlayer.left_at.is_(None)
     )
     return (await db.scalars(query)).all()
+
+
+async def get_members(db: AsyncSession, room: GameRoom) -> Sequence[tuple[GamePlayer, User]]:
+    """The people in the room now, by seat."""
+    query = (
+        select(GamePlayer, User)
+        .join(User, User.id == GamePlayer.user_id)
+        .where(GamePlayer.room_id == room.id, GamePlayer.left_at.is_(None))
+        .order_by(GamePlayer.seat)
+    )
+    return [(member, user) for member, user in await db.execute(query)]
+
+
+async def find_active_game(db: AsyncSession, room: GameRoom) -> Game | None:
+    query = select(Game).where(Game.room_id == room.id, Game.status == GameStatus.ACTIVE)
+    return (await db.scalars(query.execution_options(populate_existing=True))).one_or_none()

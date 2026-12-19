@@ -46,11 +46,13 @@ class Game(Base):
     status: Mapped[GameStatus] = mapped_column(
         text_enum(GameStatus, "status"), server_default=GameStatus.ACTIVE.value
     )
-    # Recovery copy of the engine state. Contains every player's cards: never send to clients.
+    # The engine state. Contains every player's cards: never send to clients.
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     snapshot_version: Mapped[int] = mapped_column(server_default="0")
     started_at: Mapped[CreatedAt]
     finished_at: Mapped[datetime | None]
+    # When the current decision runs out. Empty once the game is over.
+    decision_deadline: Mapped[datetime | None]
 
 
 class GameResult(Base):
@@ -75,11 +77,12 @@ class GameResult(Base):
 
 
 class GameHistory(Base):
-    """Event log of a game. Payloads may contain private cards: never send to clients."""
+    """Log of a game: one row for each change of its state, with the events it caused."""
 
     __tablename__ = "game_history"
     __table_args__ = (
         UniqueConstraint("game_id", "sequence"),
+        UniqueConstraint("game_id", "user_id", "action_id"),
         CheckConstraint("sequence >= 0", name="sequence_not_negative"),
     )
 
@@ -88,6 +91,8 @@ class GameHistory(Base):
     sequence: Mapped[int]
     # Empty for events that no player caused.
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    # Chosen by the client, so that a repeated request is not applied twice.
+    action_id: Mapped[UUID | None]
     event_type: Mapped[str] = mapped_column(String(32))
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[CreatedAt]

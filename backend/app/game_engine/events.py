@@ -17,6 +17,7 @@ class EventType(StrEnum):
     UNO_CAUGHT = "uno_caught"
     CHALLENGED = "challenged"
     TIMED_OUT = "timed_out"
+    LEFT = "left"
     FINISHED = "finished"
 
 

@@ -12,6 +12,7 @@ from app.bot.services.notifications import notify
 from app.database import Sessions
 from app.models import User
 from app.services import rooms
+from app.services.errors import RoomError
 
 
 async def handle_private_uno(message: Message, bot: Bot, user: User, sessions: Sessions) -> None:
@@ -36,7 +37,7 @@ async def handle_invitation(
         async with sessions.begin() as db:
             info = await rooms.join_room(db, user.id, command.args or "")
             owner = await db.get_one(User, info.room.owner_id)
-    except rooms.RoomError as error:
+    except RoomError as error:
         await message.answer(texts.JOIN_ERRORS[error.code])
         return
     await message.answer(texts.joined(info, info.is_new))

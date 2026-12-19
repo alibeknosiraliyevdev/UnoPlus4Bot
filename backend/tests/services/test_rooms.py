@@ -7,11 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import Sessions
 from app.models import GamePlayer, GameRoom, RoomInvitation, RoomMode, RoomStatus
+from app.services.errors import RoomError, RoomErrorCode
 from app.services.rooms import (
     CODE_ALPHABET,
     CODE_LENGTH,
-    RoomError,
-    RoomErrorCode,
     join_room,
     open_group_room,
     open_private_room,

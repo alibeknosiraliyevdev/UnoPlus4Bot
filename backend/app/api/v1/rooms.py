@@ -1,0 +1,89 @@
+from uuid import UUID
+
+from aiogram import Bot
+from fastapi import APIRouter
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import CurrentUser, Db, TelegramBot
+from app.api.v1.games import describe_game
+from app.bot.services.links import invitation_link
+from app.models import GameRoom, User
+from app.repositories import rooms as queries
+from app.schemas.games import GameOut
+from app.schemas.rooms import JoinRoom, Room, RoomPlayer, RoomPreview
+from app.schemas.users import PublicUser
+from app.services import rooms
+from app.services.errors import RoomError, RoomErrorCode
+from app.services.games import start_game
+
+router = APIRouter(prefix="/rooms", tags=["rooms"])
+
+
+async def describe_room(db: AsyncSession, bot: Bot, room: GameRoom) -> Room:
+    code = await queries.get_code(db, room)
+    game = await queries.find_active_game(db, room)
+    return Room(
+        id=room.id,
+        mode=room.mode,
+        status=room.status,
+        owner_id=room.owner_id,
+        max_players=room.max_players,
+        code=code,
+        invitation_link=await invitation_link(bot, code),
+        players=[
+            RoomPlayer(**PublicUser.of(user).model_dump(), seat=member.seat)
+            for member, user in await queries.get_members(db, room)
+        ],
+        active_game_id=game.id if game else None,
+    )
+
+
+@router.post("")
+async def open_room(user: CurrentUser, db: Db, bot: TelegramBot) -> Room:
+    """Create a private room, or return the one the user already has open.
+
+    Group rooms are created with /uno in the group.
+    """
+    info = await rooms.open_private_room(db, user.id)
+    return await describe_room(db, bot, info.room)
+
+
+@router.get("/by-code/{code}")
+async def preview_room(code: str, _: CurrentUser, db: Db) -> RoomPreview:
+    """Find a room by its invitation code, to show it and learn its ID before joining."""
+    room = await rooms.find_room(db, code)
+    return RoomPreview(
+        id=room.id,
+        mode=room.mode,
+        status=room.status,
+        owner=PublicUser.of(await db.get_one(User, room.owner_id)),
+        player_count=len(await queries.get_taken_seats(db, room)),
+        max_players=room.max_players,
+    )
+
+
+@router.get("/{room_id}")
+async def get_room(room_id: UUID, user: CurrentUser, db: Db, bot: TelegramBot) -> Room:
+    return await describe_room(db, bot, await rooms.get_room(db, room_id, user.id))
+
+
+@router.post("/{room_id}/join")
+async def join_room(
+    room_id: UUID, body: JoinRoom, user: CurrentUser, db: Db, bot: TelegramBot
+) -> Room:
+    info = await rooms.join_room(db, user.id, body.code)
+    if info.room.id != room_id:
+        raise RoomError(RoomErrorCode.NOT_FOUND)  # also undoes the join
+    return await describe_room(db, bot, info.room)
+
+
+@router.post("/{room_id}/leave", status_code=204)
+async def leave_room(room_id: UUID, user: CurrentUser, db: Db) -> None:
+    """Leave the room. During a game this also forfeits the game."""
+    await rooms.leave_room(db, room_id, user.id)
+
+
+@router.post("/{room_id}/start")
+async def start(room_id: UUID, user: CurrentUser, db: Db) -> GameOut:
+    """Start a game with everyone in the room. Only the owner can do this."""
+    return await describe_game(db, await start_game(db, room_id, user.id), user.id)

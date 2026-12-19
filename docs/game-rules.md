@@ -50,6 +50,12 @@ Each decision has 30 seconds. After that the game decides:
 The engine has no clock. The caller measures `TURN_SECONDS` and calls `timeout()` only if
 `decision` is still the number it was when the timer started.
 
+## Leaving
+
+A player who leaves is out of the game and their cards go back into the draw pile. The others play on,
+and the last one remaining wins. Leaving counts as a loss: the first to leave takes the last place. An
+unanswered Wild Draw Four is cancelled if the player who played it or the player it hits leaves.
+
 ## End and score
 
 The first player without cards wins. If the last card is Draw Two or Wild Draw Four, the next player

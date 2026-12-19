@@ -30,15 +30,20 @@ def hand_points(hand: Iterable[Card]) -> int:
     return sum(card_points(card) for card in hand)
 
 
-def standings(hands: Mapping[int, Sequence[Card]], winner: int) -> list[PlayerResult]:
+def standings(
+    hands: Mapping[int, Sequence[Card]], winner: int, left: Sequence[int] = ()
+) -> list[PlayerResult]:
     """Rank the players. The winner scores the points left in all other hands.
 
-    The others are ranked by fewest points left, and share a place when equal.
+    The others are ranked by fewest points left, and share a place when equal. Those who left the
+    game (listed in the order they left) come last: the first to leave gets the last place.
     """
     points = {player: hand_points(hand) for player, hand in hands.items()}
-    losers = {player: left for player, left in points.items() if player != winner}
+    losers = {player: total for player, total in points.items() if player != winner}
     results = [PlayerResult(winner, 1, sum(losers.values()), points[winner])]
-    for player, left in sorted(losers.items(), key=lambda item: item[1]):
-        place = 2 + sum(other < left for other in losers.values())
-        results.append(PlayerResult(player, place, 0, left))
+    for player, total in sorted(losers.items(), key=lambda item: item[1]):
+        place = 2 + sum(other < total for other in losers.values())
+        results.append(PlayerResult(player, place, 0, total))
+    last = len(hands) + len(left)
+    results += [PlayerResult(player, last - n, 0, 0) for n, player in enumerate(left)][::-1]
     return results

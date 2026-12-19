@@ -5,8 +5,9 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from app.models import User, UserStatistics
+from app.models import Game, GameResult, User, UserStatistics
 
 
 async def save_user(
@@ -16,9 +17,12 @@ async def save_user(
     first_name: str,
     last_name: str | None,
     username: str | None,
+    photo_url: str | None = None,
 ) -> User:
-    """Create the user, or update the names Telegram reports now."""
+    """Create the user, or update what Telegram reports now. Bots are not told the photo."""
     names = {"first_name": first_name, "last_name": last_name, "username": username}
+    if photo_url:
+        names["photo_url"] = photo_url
     query = (
         insert(User)
         .values(telegram_id=telegram_id, **names)
@@ -49,3 +53,22 @@ async def get_leaderboard(
         .limit(limit)
     )
     return [(user, stats) for user, stats in await db.execute(query)]
+
+
+async def get_history(
+    db: AsyncSession, user_id: int, limit: int, offset: int
+) -> Sequence[tuple[GameResult, Game, int]]:
+    """The user's results, newest first, with the number of players in each game."""
+    everyone = aliased(GameResult)
+    player_count = (
+        select(func.count()).where(everyone.game_id == GameResult.game_id).scalar_subquery()
+    )
+    query = (
+        select(GameResult, Game, player_count)
+        .join(Game, Game.id == GameResult.game_id)
+        .where(GameResult.user_id == user_id)
+        .order_by(Game.finished_at.desc(), Game.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    return [(result, game, count) for result, game, count in await db.execute(query)]

@@ -1,0 +1,19 @@
+"""Reasons why a service refuses a request."""
+
+from enum import StrEnum
+
+
+class RoomErrorCode(StrEnum):
+    NOT_FOUND = "room_not_found"
+    GAME_NOT_FOUND = "game_not_found"
+    CLOSED = "room_closed"
+    PLAYING = "room_playing"
+    FULL = "room_full"
+    NOT_OWNER = "not_room_owner"
+    NOT_ENOUGH_PLAYERS = "not_enough_players"
+
+
+class RoomError(Exception):
+    def __init__(self, code: RoomErrorCode) -> None:
+        super().__init__(code.value)
+        self.code = code

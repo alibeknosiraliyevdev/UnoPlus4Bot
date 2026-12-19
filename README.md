@@ -2,8 +2,8 @@
 
 A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
 
-**Status:** phase 5 of 12. The bot registers players, opens rooms, and lets friends join by link. The
-game engine is ready, but a game cannot be started yet: that needs the API and the Mini App.
+**Status:** phase 6 of 12. The bot registers players, opens rooms, and lets friends join by link. The
+API can run complete games, but there is no screen to play on yet: that is the Mini App in phase 7.
 
 | Part       | Technology                            |
 | ---------- | ------------------------------------- |
@@ -34,6 +34,7 @@ Then fill in `.env`:
 | ------------------- | -------------- | ------- | ------------------------------------------------- |
 | `BOT_TOKEN`         | bot            |         | Token from @BotFather                             |
 | `LOG_LEVEL`         |                | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
+| `JWT_SECRET`        | API            |         | At least 32 random characters that sign sessions  |
 | `POSTGRES_PASSWORD` | database       |         | Any password, chosen before the first start       |
 | `POSTGRES_PORT`     |                | `5433`  | Port of the local database                        |
 

@@ -1,0 +1,33 @@
+"""Application settings, read from environment variables and `.env`."""
+
+from pathlib import Path
+from typing import Literal
+
+from aiogram.utils.token import TokenValidationError, validate_token
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The repository root, so the working folder does not matter.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",
+        # Validation errors get printed, and must not contain the token.
+        hide_input_in_errors=True,
+    )
+
+    bot_token: SecretStr
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    @field_validator("bot_token")
+    @classmethod
+    def _check_token_format(cls, value: SecretStr) -> SecretStr:
+        try:
+            validate_token(value.get_secret_value())
+        except TokenValidationError:
+            raise ValueError("not a valid Telegram bot token") from None
+        return value

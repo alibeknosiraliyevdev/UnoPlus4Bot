@@ -1,0 +1,93 @@
+"""Games, their results and event log. A game is one round."""
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Identity,
+    Index,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, CreatedAt, text_enum
+
+
+class GameStatus(StrEnum):
+    ACTIVE = "active"
+    FINISHED = "finished"
+    ABORTED = "aborted"
+
+
+class Game(Base):
+    __tablename__ = "games"
+    __table_args__ = (
+        CheckConstraint("(status = 'active') = (finished_at IS NULL)", name="finished_at_set"),
+        CheckConstraint("snapshot_version >= 0", name="snapshot_version_not_negative"),
+        Index(
+            "uq_games_active_room",
+            "room_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    room_id: Mapped[UUID] = mapped_column(ForeignKey("game_rooms.id"), index=True)
+    status: Mapped[GameStatus] = mapped_column(
+        text_enum(GameStatus, "status"), server_default=GameStatus.ACTIVE.value
+    )
+    # Recovery copy of the engine state. Contains every player's cards: never send to clients.
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    snapshot_version: Mapped[int] = mapped_column(server_default="0")
+    started_at: Mapped[CreatedAt]
+    finished_at: Mapped[datetime | None]
+
+
+class GameResult(Base):
+    __tablename__ = "game_results"
+    __table_args__ = (
+        CheckConstraint("placement BETWEEN 1 AND 10", name="placement_range"),
+        CheckConstraint("score >= 0", name="score_not_negative"),
+        Index(
+            "uq_game_results_winner",
+            "game_id",
+            unique=True,
+            postgresql_where=text("placement = 1"),
+        ),
+    )
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    placement: Mapped[int] = mapped_column(SmallInteger)
+    score: Mapped[int] = mapped_column(server_default="0")
+
+
+class GameHistory(Base):
+    """Event log of a game. Payloads may contain private cards: never send to clients."""
+
+    __tablename__ = "game_history"
+    __table_args__ = (
+        UniqueConstraint("game_id", "sequence"),
+        CheckConstraint("sequence >= 0", name="sequence_not_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    game_id: Mapped[UUID] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
+    sequence: Mapped[int]
+    # Empty for events that no player caused.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(32))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[CreatedAt]

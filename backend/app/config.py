@@ -6,12 +6,15 @@ from typing import Literal
 from aiogram.utils.token import TokenValidationError, validate_token
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
 
 # The repository root, so the working folder does not matter.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
+    """Settings of the bot process."""
+
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
         env_file_encoding="utf-8",
@@ -31,3 +34,32 @@ class Settings(BaseSettings):
         except TokenValidationError:
             raise ValueError("not a valid Telegram bot token") from None
         return value
+
+
+class DatabaseSettings(BaseSettings):
+    """PostgreSQL connection. Separate, so that migrations need no bot token."""
+
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        env_prefix="POSTGRES_",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    host: str = "127.0.0.1"
+    port: int = 5433
+    user: str = "uno"
+    password: SecretStr
+    db: str = "uno"
+
+    @property
+    def url(self) -> URL:
+        return URL.create(
+            "postgresql+asyncpg",
+            username=self.user,
+            password=self.password.get_secret_value(),
+            host=self.host,
+            port=self.port,
+            database=self.db,
+        )

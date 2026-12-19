@@ -1,6 +1,6 @@
 # Architecture
 
-Status: phase 1. Sections marked *planned* describe the target, not existing code.
+Status: phase 2. Sections marked *planned* describe the target, not existing code.
 
 ## Starting point
 
@@ -50,27 +50,27 @@ backend/
       handlers/        * /start, /help
       keyboards/         phase 5
       services/          phase 5
-    models/              phase 2
-    migrations/          phase 2
-    repositories/        phase 2
+    models/            * database tables
+    migrations/        * Alembic
+    repositories/        phase 5, with the first code that reads data
     game_engine/         phase 3
     api/v1/              phase 6
     schemas/             phase 6
     services/            phase 6
     realtime/            phase 8
+  scripts/dev_db.py    * local database without Docker
   tests/               * backend tests
   requirements.txt     * runtime dependencies
   requirements-dev.txt * plus test and lint tools
-  Dockerfile             phase 12
 frontend/
   src/App.tsx          * placeholder screen
   src/{pages,features,components,hooks,services,store,types}/   phase 7
-  Dockerfile             phase 12
-docker-compose.yml     * PostgreSQL and Redis for development
 docs/architecture.md   * this file
 ```
 
-## Database (proposed for phase 2)
+## Database
+
+Models are in `backend/app/models`, migrations in `backend/app/migrations`.
 
 ```mermaid
 erDiagram
@@ -90,6 +90,7 @@ erDiagram
         bigint telegram_id UK
         text username
         text first_name
+        text last_name
         text photo_url
         timestamptz created_at
         timestamptz updated_at
@@ -99,6 +100,7 @@ erDiagram
         int games_played
         int wins
         int total_score
+        timestamptz created_at
         timestamptz updated_at
     }
     game_rooms {
@@ -119,10 +121,9 @@ erDiagram
         timestamptz created_at
     }
     game_players {
-        uuid id PK
-        uuid room_id FK "unique with user_id"
-        bigint user_id FK
-        smallint seat
+        uuid room_id PK, FK
+        bigint user_id PK, FK
+        smallint seat "0 to 9"
         timestamptz joined_at
         timestamptz left_at
     }
@@ -138,7 +139,7 @@ erDiagram
     game_results {
         uuid game_id PK, FK
         bigint user_id PK, FK
-        smallint placement
+        smallint placement "1 is the winner"
         int score
     }
     game_history {
@@ -164,6 +165,15 @@ erDiagram
   event log.
 - `snapshot` and `game_history.payload` contain private cards and must never be returned as is.
 
+Rules the database enforces itself, so that a bug or a race cannot break them:
+
+- A room allows 2 to 10 players, and only group rooms have a Telegram chat.
+- A seat belongs to one player at a time and becomes free when that player leaves.
+- A room has at most one active game, and a game at most one winner.
+- `finished_at` is set exactly when a game is no longer active.
+
+Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are harder to change.
+
 ## Roadmap
 
 | Phase | Result                                             |
@@ -179,7 +189,7 @@ erDiagram
 | 9     | Private and group multiplayer                      |
 | 10    | Statistics and leaderboard                         |
 | 11    | Security and integration testing                   |
-| 12    | Docker images, Nginx, HTTPS, backups, deployment   |
+| 12    | Nginx, HTTPS, backups, deployment                  |
 
 ## Risks
 
@@ -200,5 +210,12 @@ erDiagram
 - **Quick play** is on the planned home screen but has no rules or API: match with strangers, or
   start a room at once? Needed by phase 6.
 - **Inactive players:** how long is a turn, and what happens when it runs out? Needed by phase 3.
-- **Game length:** one round, or rounds up to 500 points? Needed by phase 2, because it affects
-  `games` and `game_results`. The proposal above assumes one round.
+- **Deployment without Docker:** development does not use it. Decide in phase 12 how the server runs
+  the services.
+- **Redis on Windows:** it has no official Windows build, so phase 8 needs an alternative for
+  development.
+
+## Decided
+
+- A game is one round.
+- Local development does not use Docker.

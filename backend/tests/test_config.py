@@ -4,7 +4,7 @@ import pytest
 from conftest import FAKE_TOKEN
 from pydantic import ValidationError
 
-from app.config import ENV_FILE, Settings
+from app.config import ENV_FILE, DatabaseSettings, Settings
 
 
 def test_env_file_is_in_repository_root() -> None:
@@ -57,3 +57,17 @@ def test_repr_hides_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BOT_TOKEN", FAKE_TOKEN)
 
     assert FAKE_TOKEN not in repr(Settings())
+
+
+def test_database_url_needs_only_a_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("POSTGRES_PASSWORD", "p@ss/word")
+
+    url = DatabaseSettings().url
+
+    assert url.password == "p@ss/word"
+    assert str(url) == "postgresql+asyncpg://uno:***@127.0.0.1:5433/uno"
+
+
+def test_database_password_is_required() -> None:
+    with pytest.raises(ValidationError, match="password"):
+        DatabaseSettings()

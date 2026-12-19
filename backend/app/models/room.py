@@ -1,0 +1,77 @@
+"""Rooms, their members and invitations."""
+
+from datetime import datetime
+from enum import StrEnum
+from uuid import UUID, uuid4
+
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, SmallInteger, String, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, CreatedAt, TimestampMixin, text_enum
+
+
+class RoomMode(StrEnum):
+    PRIVATE = "private"
+    GROUP = "group"
+
+
+class RoomStatus(StrEnum):
+    OPEN = "open"
+    PLAYING = "playing"
+    CLOSED = "closed"
+
+
+class GameRoom(TimestampMixin, Base):
+    __tablename__ = "game_rooms"
+    __table_args__ = (
+        CheckConstraint("max_players BETWEEN 2 AND 10", name="max_players_range"),
+        CheckConstraint(
+            "(mode = 'group') = (telegram_chat_id IS NOT NULL)", name="chat_only_for_group"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    mode: Mapped[RoomMode] = mapped_column(text_enum(RoomMode, "mode"))
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
+    status: Mapped[RoomStatus] = mapped_column(
+        text_enum(RoomStatus, "status"), server_default=RoomStatus.OPEN.value
+    )
+    max_players: Mapped[int] = mapped_column(SmallInteger, server_default="10")
+
+
+class GamePlayer(Base):
+    """A user's membership in a room. Someone who comes back reuses their row."""
+
+    __tablename__ = "game_players"
+    __table_args__ = (
+        CheckConstraint("seat BETWEEN 0 AND 9", name="seat_range"),
+        # A seat becomes free when its player leaves.
+        Index(
+            "uq_game_players_taken_seat",
+            "room_id",
+            "seat",
+            unique=True,
+            postgresql_where=text("left_at IS NULL"),
+        ),
+    )
+
+    room_id: Mapped[UUID] = mapped_column(
+        ForeignKey("game_rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    seat: Mapped[int] = mapped_column(SmallInteger)
+    joined_at: Mapped[CreatedAt]
+    left_at: Mapped[datetime | None]
+
+
+class RoomInvitation(Base):
+    __tablename__ = "room_invitations"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    room_id: Mapped[UUID] = mapped_column(
+        ForeignKey("game_rooms.id", ondelete="CASCADE"), index=True
+    )
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    created_at: Mapped[CreatedAt]
+    expires_at: Mapped[datetime | None]

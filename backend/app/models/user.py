@@ -1,0 +1,45 @@
+"""Users, their totals and achievements."""
+
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, Index, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, CreatedAt, TimestampMixin
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    first_name: Mapped[str] = mapped_column(Text)
+    last_name: Mapped[str | None] = mapped_column(Text)
+    username: Mapped[str | None] = mapped_column(Text)
+    photo_url: Mapped[str | None] = mapped_column(Text)
+
+
+class UserStatistics(TimestampMixin, Base):
+    """Totals for the leaderboard. Losses and win rate are derived from them."""
+
+    __tablename__ = "user_statistics"
+    __table_args__ = (
+        CheckConstraint("wins >= 0 AND wins <= games_played", name="wins_range"),
+        CheckConstraint("total_score >= 0", name="total_score_not_negative"),
+        Index("ix_user_statistics_ranking", "wins", "total_score"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    games_played: Mapped[int] = mapped_column(server_default="0")
+    wins: Mapped[int] = mapped_column(server_default="0")
+    total_score: Mapped[int] = mapped_column(server_default="0")
+
+
+class UserAchievement(Base):
+    __tablename__ = "user_achievements"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    code: Mapped[str] = mapped_column(String(64), primary_key=True)
+    earned_at: Mapped[CreatedAt]

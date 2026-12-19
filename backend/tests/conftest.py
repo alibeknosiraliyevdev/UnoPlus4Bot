@@ -9,7 +9,7 @@ from aiogram.client.session.base import BaseSession
 from aiogram.methods import SendMessage, TelegramMethod
 from aiogram.types import Chat, Message
 
-from app.config import Settings
+from app.config import DatabaseSettings, Settings
 
 FAKE_TOKEN = "123456:fake-token-for-tests"
 
@@ -58,8 +58,9 @@ def bot(session: RecordingSession) -> Bot:
 @pytest.fixture(autouse=True)
 def env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """Keep every test away from the real `.env`; return the path read instead."""
-    monkeypatch.delenv("BOT_TOKEN", raising=False)
-    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    for name in ("BOT_TOKEN", "LOG_LEVEL", "POSTGRES_PASSWORD", "POSTGRES_PORT"):
+        monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
-    monkeypatch.setitem(Settings.model_config, "env_file", path)
+    for settings in (Settings, DatabaseSettings):
+        monkeypatch.setitem(settings.model_config, "env_file", path)
     return path

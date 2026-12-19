@@ -224,3 +224,6 @@ __marimo__/
 
 # Frontend
 node_modules/
+
+# Local development database
+.postgres/

@@ -1,0 +1,22 @@
+"""Database models. Importing this package registers every table on `Base.metadata`."""
+
+from app.models.base import Base
+from app.models.game import Game, GameHistory, GameResult, GameStatus
+from app.models.room import GamePlayer, GameRoom, RoomInvitation, RoomMode, RoomStatus
+from app.models.user import User, UserAchievement, UserStatistics
+
+__all__ = [
+    "Base",
+    "Game",
+    "GameHistory",
+    "GamePlayer",
+    "GameResult",
+    "GameRoom",
+    "GameStatus",
+    "RoomInvitation",
+    "RoomMode",
+    "RoomStatus",
+    "User",
+    "UserAchievement",
+    "UserStatistics",
+]

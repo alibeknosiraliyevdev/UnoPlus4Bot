@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+
+import { Button } from "../components/Button";
+import { Card, CardBack, COLOR_VALUES, Shape } from "../components/Card";
+import { Loading } from "../components/Status";
+import { ColorDialog } from "../features/game/ColorDialog";
+import { Hand } from "../features/game/Hand";
+import { Opponents } from "../features/game/Opponents";
+import { ResultsDialog } from "../features/game/ResultsDialog";
+import { usePolling } from "../hooks/usePolling";
+import { useSecondsLeft } from "../hooks/useSecondsLeft";
+import { confirmAction, showBackButton, vibrate } from "../services/telegram";
+import { COLOR_NAMES } from "../services/texts";
+import { useApp } from "../store/app";
+import type { Game } from "../types/api";
+
+function turnText(game: Game, isMyTurn: boolean): string {
+  if (game.phase === "finished") return "O'yin tugadi";
+  if (!isMyTurn) {
+    const current = game.players.find((player) => player.id === game.current_player_id);
+    return `Navbat: ${current?.name}`;
+  }
+  if (game.phase === "after_draw") return "Olgan kartangiz mos keldi";
+  if (game.phase === "choose_color") return "Rangni tanlang";
+  if (game.phase === "challenge") return "Sizga +4 tashlandi";
+  return game.playable_card_ids.length > 0 ? "Navbat sizda" : "Mos karta yo'q, karta oling";
+}
+
+export function GameTable() {
+  const { game, me, busy, deadline, refreshGame, act, go } = useApp();
+  usePolling(refreshGame, 1500);
+  const seconds = useSecondsLeft(deadline);
+  const [wildCard, setWildCard] = useState<number | null>(null);
+  /** The decision in which I called UNO in advance. */
+  const [calledUno, setCalledUno] = useState<number | null>(null);
+
+  const leave = useCallback(async () => {
+    const { game, go, leaveRoom } = useApp.getState();
+    if (!game || game.results) go({ name: "home" });
+    else if (await confirmAction("O'yindan chiqasizmi? Bu mag'lubiyat hisoblanadi.")) {
+      await leaveRoom();
+    }
+  }, []);
+  useEffect(() => showBackButton(leave), [leave]);
+
+  const decision = game?.decision;
+  useEffect(() => setWildCard(null), [decision]);
+
+  if (!game || !me) return <Loading />;
+
+  const isMyTurn = game.current_player_id === me.id && game.phase !== "finished";
+  const canPlayCard = isMyTurn && (game.phase === "play" || game.phase === "after_draw");
+  const canCallUno =
+    game.uno_pending_player_id === me.id ||
+    (canPlayCard && game.hand.length === 2 && calledUno !== game.decision);
+  const forgetful = game.players.find(
+    (player) => player.id === game.uno_pending_player_id && player.id !== me.id,
+  );
+
+  function playCard(cardId: number) {
+    vibrate("tap");
+    const isWild = game?.hand.find((card) => card.id === cardId)?.color === null;
+    // The last card ends the game, so its color does not matter.
+    if (isWild && game?.hand.length !== 1) setWildCard(cardId);
+    else void act({ type: "play", card_id: cardId });
+  }
+
+  async function callUno(current: number) {
+    if (await act({ type: "uno" })) setCalledUno(current);
+  }
+
+  const surface = {
+    "--table-color": game.color ? `var(--color-table-${game.color})` : "var(--color-ink)",
+  } as CSSProperties;
+
+  return (
+    <main
+      className="table-surface flex h-dvh flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
+      style={surface}
+    >
+      <div className="flex items-center justify-between px-4 pt-2">
+        <p aria-label={game.direction === 1 ? "Yo'nalish: o'ngga" : "Yo'nalish: chapga"}>
+          Yo'nalish <span aria-hidden="true">{game.direction === 1 ? "⟶" : "⟵"}</span>
+        </p>
+        <button type="button" onClick={leave} className="-mr-2 min-h-11 px-2 font-semibold">
+          Chiqish
+        </button>
+      </div>
+      <Opponents game={game} myId={me.id} />
+
+      {/* The cards shrink to the height that is left between the players and the controls. */}
+      <div className="@container-size flex min-h-0 grow flex-col items-center justify-center gap-3">
+        <div className="flex items-center gap-6 [--card-width:min(7.5rem,calc((100cqh-4.5rem)/1.4))]">
+          <button
+            type="button"
+            disabled={busy || !isMyTurn || game.phase !== "play"}
+            onClick={() => act({ type: "draw" })}
+            aria-label={`Karta olish, ${game.draw_pile_count} ta qoldi`}
+            className="rounded-xl shadow-[5px_5px_0_rgb(0_0_0/0.25)] transition-transform enabled:active:translate-y-1"
+          >
+            <CardBack />
+          </button>
+          <div
+            key={game.top_card.id}
+            className="card-landing"
+            style={{ "--from-y": "-8rem" } as CSSProperties}
+          >
+            <Card card={game.top_card} />
+          </div>
+        </div>
+        {game.color && (
+          <p className="flex shrink-0 items-center gap-2 rounded-full bg-black/25 px-4 py-1.5">
+            <Shape color={game.color} className="w-4" style={{ color: COLOR_VALUES[game.color] }} />
+            {COLOR_NAMES[game.color]} rang
+          </p>
+        )}
+      </div>
+
+      <div className="flex min-h-28 shrink-0 flex-col items-center justify-end gap-3 px-4">
+        <div className="flex items-center gap-3 text-center text-lg font-semibold">
+          <p role="status">{turnText(game, isMyTurn)}</p>
+          {seconds !== null && (
+            <span
+              role="timer"
+              aria-label={`${seconds} soniya qoldi`}
+              className={`grid size-10 place-items-center rounded-full font-display text-base ${seconds <= 10 ? "bg-white text-red" : "bg-black/25"}`}
+            >
+              {seconds}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-center gap-2 empty:hidden">
+          {isMyTurn && game.phase === "after_draw" && (
+            <Button kind="light" disabled={busy} onClick={() => act({ type: "pass" })}>
+              Kartani qoldirish
+            </Button>
+          )}
+          {isMyTurn && game.phase === "challenge" && (
+            <>
+              <Button kind="light" disabled={busy} onClick={() => act({ type: "challenge", accept: true })}>
+                4 ta karta olish
+              </Button>
+              <Button kind="light" disabled={busy} onClick={() => act({ type: "challenge", accept: false })}>
+                E'tiroz bildirish
+              </Button>
+            </>
+          )}
+          {canCallUno && (
+            <Button className="font-display ring-2 ring-white" disabled={busy} onClick={() => callUno(game.decision)}>
+              UNO!
+            </Button>
+          )}
+          {forgetful && (
+            <Button kind="light" disabled={busy} onClick={() => act({ type: "catch" })}>
+              <span className="inline-block max-w-32 truncate align-bottom">{forgetful.name}</span> UNO
+              demadi. Tutish!
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Hand game={game} disabled={busy} onPlay={playCard} />
+
+      {wildCard !== null && (
+        <ColorDialog
+          onClose={() => setWildCard(null)}
+          onChoose={(color) => {
+            setWildCard(null);
+            void act({ type: "play", card_id: wildCard, color });
+          }}
+        />
+      )}
+      {isMyTurn && game.phase === "choose_color" && !busy && (
+        <ColorDialog onChoose={(color) => act({ type: "choose-color", color })} />
+      )}
+      {game.results && (
+        <ResultsDialog
+          game={game}
+          myId={me.id}
+          onClose={() => go({ name: "lobby", roomId: game.room_id })}
+        />
+      )}
+    </main>
+  );
+}

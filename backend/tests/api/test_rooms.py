@@ -99,3 +99,15 @@ async def test_leaving_during_a_game_forfeits_it(players: list[Player]) -> None:
     ]
     assert (await second.get(room)).json()["status"] == "open"
     assert (await owner.get("/users/me/stats")).json()["losses"] == 1
+
+
+async def test_my_rooms_lists_where_i_can_return(players: list[Player]) -> None:
+    owner, guest, _ = players
+    assert (await guest.get("/rooms")).json() == []
+    own, joined = await open_room(guest), await open_room(owner, guest)
+
+    rooms = (await guest.get("/rooms")).json()
+    assert {room["id"] for room in rooms} == {own["id"], joined["id"]}
+
+    await guest.post(f"/rooms/{joined['id']}/leave")
+    assert [room["id"] for room in (await guest.get("/rooms")).json()] == [own["id"]]

@@ -1,0 +1,43 @@
+import { Avatar } from "../../components/Avatar";
+import type { Game, GamePlayer } from "../../types/api";
+
+/** The other players in seating order, starting after me. */
+export function opponentsOf(game: Game, myId: number): GamePlayer[] {
+  const me = game.players.findIndex((player) => player.id === myId);
+  return [...game.players.slice(me + 1), ...game.players.slice(0, me)];
+}
+
+export function Opponents({ game, myId }: { game: Game; myId: number }) {
+  const opponents = opponentsOf(game, myId);
+  // Nine opponents must fit in two rows on a small phone.
+  const crowded = opponents.length > 4;
+  return (
+    <ul
+      aria-label="Raqiblar"
+      className="mx-auto flex max-w-sm shrink-0 flex-wrap justify-center gap-x-1 gap-y-2 px-2"
+    >
+      {opponents.map((player) => {
+        const isCurrent = player.id === game.current_player_id;
+        return (
+          <li
+            key={player.id}
+            aria-current={isCurrent || undefined}
+            className={`flex flex-col items-center text-center ${crowded ? "w-[3.9rem] text-xs" : "w-[4.25rem] text-sm"}`}
+          >
+            <span className="relative">
+              <Avatar user={player} className={`${crowded ? "size-9" : "size-12 text-lg"} ${isCurrent ? "ring-4 ring-white" : ""}`} />
+              <span
+                role="img"
+                aria-label={`${player.card_count} ta karta`}
+                className="absolute -right-2 -bottom-1 grid h-7 min-w-5 place-items-center rounded-sm bg-white px-1 font-display text-sm text-ink"
+              >
+                {player.card_count}
+              </span>
+            </span>
+            <span className="mt-1 w-full truncate">{player.name}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

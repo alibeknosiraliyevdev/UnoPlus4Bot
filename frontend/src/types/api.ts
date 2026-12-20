@@ -1,0 +1,76 @@
+// The API's request and response bodies. See backend/app/schemas.
+
+export type Color = "red" | "blue" | "green" | "yellow";
+export const COLORS: readonly Color[] = ["red", "blue", "green", "yellow"];
+
+export interface Card {
+  id: number;
+  value: string;
+  color: Color | null;
+}
+
+export interface PublicUser {
+  id: number;
+  name: string;
+  photo_url: string | null;
+}
+
+export interface Me extends PublicUser {
+  username: string | null;
+}
+
+export interface Room {
+  id: string;
+  mode: "private" | "group";
+  status: "open" | "playing" | "closed";
+  owner_id: number;
+  max_players: number;
+  code: string;
+  invitation_link: string;
+  players: (PublicUser & { seat: number })[];
+  active_game_id: string | null;
+}
+
+export interface GamePlayer extends PublicUser {
+  card_count: number;
+}
+
+export interface Game {
+  id: string;
+  room_id: string;
+  phase: "play" | "after_draw" | "choose_color" | "challenge" | "finished";
+  players: GamePlayer[];
+  hand: Card[];
+  playable_card_ids: number[];
+  top_card: Card;
+  color: Color | null;
+  draw_pile_count: number;
+  current_player_id: number;
+  direction: 1 | -1;
+  decision: number;
+  seconds_left: number | null;
+  uno_pending_player_id: number | null;
+  results: { user_id: number; placement: number; score: number }[] | null;
+}
+
+export interface Statistics {
+  games_played: number;
+  wins: number;
+  losses: number;
+  win_rate: number;
+  total_score: number;
+}
+
+export interface LeaderboardRow {
+  place: number;
+  user: PublicUser;
+  statistics: Statistics;
+}
+
+export interface HistoryRow {
+  game_id: string;
+  finished_at: string;
+  placement: number;
+  score: number;
+  player_count: number;
+}

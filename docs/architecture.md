@@ -1,6 +1,6 @@
 # Architecture
 
-Status: phase 6. Sections marked *planned* describe the target, not existing code.
+Status: phase 7. Sections marked *planned* describe the target, not existing code.
 
 ## Starting point
 
@@ -63,6 +63,17 @@ The interactive list is at `/docs` while the API runs. Differences from the plan
 Sign-in exchanges Telegram's signed `initData`, at most one hour old, for a token valid 12 hours. Every
 error has the form `{"error": {"code": ..., "details": ...}}`.
 
+### Mini App
+
+- The app shows what the server sends and never works out the rules itself: playable cards, whose turn it
+  is and the time left all come with the game.
+- The table takes the color in play. Each color also has its own shape, for people who cannot tell the
+  colors apart.
+- Until phase 8 the app asks for updates every 1.5 to 2 seconds. An answer that arrives after a newer
+  action is ignored.
+- An action whose answer was lost is sent again with the same `action_id`, so it is applied once.
+- Screens follow the player's Telegram theme. Outside Telegram they follow the system's.
+
 ### Rooms and invitations
 
 - `/uno` reuses the user's open private room, or the group's active room, instead of piling up new ones.
@@ -101,12 +112,17 @@ backend/
     services/          * business logic shared by the bot and the API
     realtime/            phase 8
   scripts/dev_db.py    * local database without Docker
+  scripts/dev_login.py * sign-in links for a normal browser
   tests/               * backend tests
   requirements.txt     * runtime dependencies
   requirements-dev.txt * plus test and lint tools
 frontend/
-  src/App.tsx          * placeholder screen
-  src/{pages,features,components,hooks,services,store,types}/   phase 7
+  src/pages/           * one component per screen
+  src/features/game/   * parts of the game table
+  src/components/      * cards, buttons, dialogs
+  src/store/           * state and everything that changes it
+  src/services/        * API client, Telegram, texts
+  src/hooks/  src/types/  src/test/
 docs/architecture.md   * this file
 ```
 
@@ -232,14 +248,14 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 | 9     | Private and group multiplayer                      |
 | 10    | Statistics and leaderboard                         |
 | 11    | Security and integration testing                   |
-| 12    | Nginx, HTTPS, backups, deployment                  |
+| 12    | Deployment on Railway, backups, monitoring         |
 
 ## Risks
 
 | Risk | Plan |
 | ---- | ---- |
 | Long polling allows one running instance per token, so a developer's bot and the production bot would conflict. | Use a separate test bot for development. |
-| Telegram opens Mini Apps only over HTTPS. | Use an HTTPS tunnel in development and Nginx with a certificate in production. |
+| Telegram opens Mini Apps only over HTTPS. | Develop in a normal browser with `scripts.dev_login`. Railway provides HTTPS in production. |
 | Launch buttons differ: `web_app` inline buttons work only in private chats. | Use direct links with `startapp` in groups. |
 | A direct link can be forwarded outside its group. | Decide in phase 9 whether group rooms check membership. |
 | The bot cannot message a user who has never started it. | Treat notifications as optional and show everything in the Mini App too. |
@@ -251,9 +267,7 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 ## Open product questions
 
 - **Quick play** is on the planned home screen but has no rules or API: match with strangers, or
-  start a room at once? Needed by phase 6.
-- **Deployment without Docker:** development does not use it. Decide in phase 12 how the server runs
-  the services.
+  start a room at once? Left out of the Mini App until this is decided.
 - **Redis:** it has no official Windows build, and PostgreSQL already holds game state and locks. Phase 8
   could use PostgreSQL's LISTEN/NOTIFY for messages between processes and drop Redis entirely.
 
@@ -263,3 +277,4 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 - A player who leaves is removed from the game, and the last one remaining wins.
 - A decision has 30 seconds. Then the player draws one card and loses the turn.
 - Local development does not use Docker.
+- Production runs on Railway instead of a VPS with Docker Compose and Nginx.

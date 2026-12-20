@@ -48,6 +48,14 @@ async def open_room(user: CurrentUser, db: Db, bot: TelegramBot) -> Room:
     return await describe_room(db, bot, info.room)
 
 
+@router.get("")
+async def my_rooms(user: CurrentUser, db: Db, bot: TelegramBot) -> list[Room]:
+    """Rooms the user is in, so that they can return to them."""
+    return [
+        await describe_room(db, bot, room) for room in await queries.get_user_rooms(db, user.id)
+    ]
+
+
 @router.get("/by-code/{code}")
 async def preview_room(code: str, _: CurrentUser, db: Db) -> RoomPreview:
     """Find a room by its invitation code, to show it and learn its ID before joining."""

@@ -1,1 +1,98 @@
 @import "tailwindcss";
+
+@theme static {
+  --font-display: "Dela Gothic One", system-ui, sans-serif;
+
+  /* Screens follow the player's Telegram theme. */
+  --color-page: var(--tg-theme-bg-color, var(--page));
+  --color-panel: var(--tg-theme-secondary-bg-color, var(--panel));
+  --color-text: var(--tg-theme-text-color, var(--text));
+  --color-muted: var(--tg-theme-hint-color, var(--muted));
+
+  /* Cards and the table look the same in every theme. */
+  --color-red: #d62839;
+  --color-blue: #1c5fd4;
+  --color-green: #178a4c;
+  --color-yellow: #f7b801;
+  --color-ink: #231942;
+
+  /* Darker, so that white text on the table stays readable. */
+  --color-table-red: #951f35;
+  --color-table-blue: #1a429c;
+  --color-table-green: #10633c;
+  --color-table-yellow: #a66a00;
+}
+
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --panel: #eef0f6;
+  --text: #1a1530;
+  --muted: #666278;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1d1a2b;
+    --panel: #2a2640;
+    --text: #f5f3ff;
+    --muted: #a7a1c0;
+  }
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* The table takes the color in play, so the color to follow fills the screen. */
+.table-surface {
+  background-color: var(--table-color);
+  color: white;
+  transition: background-color 400ms ease-out;
+}
+
+/* A played card lands on the pile. */
+@keyframes land {
+  from {
+    transform: translateY(var(--from-y)) rotate(-14deg) scale(1.15);
+    opacity: 0.3;
+  }
+}
+
+.card-landing {
+  animation: land 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+/* A drawn card comes down into the hand. */
+@keyframes pick-up {
+  from {
+    transform: translateY(-4rem);
+    opacity: 0;
+  }
+}
+
+.card-new {
+  animation: pick-up 260ms ease-out;
+}
+
+dialog::backdrop {
+  background: rgb(20 12 40 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

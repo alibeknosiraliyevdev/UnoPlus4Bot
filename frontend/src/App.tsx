@@ -1,8 +1,43 @@
+import { useEffect } from "react";
+
+import { Failure, Loading, Notices } from "./components/Status";
+import { GameTable } from "./pages/GameTable";
+import { Home } from "./pages/Home";
+import { Leaderboard } from "./pages/Leaderboard";
+import { Lobby } from "./pages/Lobby";
+import { Profile } from "./pages/Profile";
+import { useApp } from "./store/app";
+
+const SCREENS = {
+  home: Home,
+  lobby: Lobby,
+  game: GameTable,
+  profile: Profile,
+  leaderboard: Leaderboard,
+};
+
 export default function App() {
+  const { status, failure, screen, start } = useApp();
+  useEffect(() => void start(), [start]);
+
+  if (status !== "ready") {
+    return (
+      <main className="flex min-h-dvh">
+        {status === "loading" && <Loading />}
+        {status === "failed" && <Failure message={failure} onRetry={start} />}
+        {status === "outside-telegram" && (
+          <p className="m-auto max-w-xs p-4 text-center">
+            Bu o'yin Telegram ichida ochiladi. Botga /uno yuboring va havolani bosing.
+          </p>
+        )}
+      </main>
+    );
+  }
+  const CurrentScreen = SCREENS[screen.name];
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-2 p-4 text-center">
-      <h1 className="text-4xl font-bold">UNO</h1>
-      <p>O'yin hali tayyorlanmoqda.</p>
-    </main>
+    <>
+      <CurrentScreen />
+      <Notices />
+    </>
   );
 }

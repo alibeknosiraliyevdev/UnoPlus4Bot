@@ -92,3 +92,19 @@ async def get_members(db: AsyncSession, room: GameRoom) -> Sequence[tuple[GamePl
 async def find_active_game(db: AsyncSession, room: GameRoom) -> Game | None:
     query = select(Game).where(Game.room_id == room.id, Game.status == GameStatus.ACTIVE)
     return (await db.scalars(query.execution_options(populate_existing=True))).one_or_none()
+
+
+async def get_user_rooms(db: AsyncSession, user_id: int, limit: int = 10) -> Sequence[GameRoom]:
+    """Rooms the user is in, most recently joined first."""
+    query = (
+        select(GameRoom)
+        .join(GamePlayer, GamePlayer.room_id == GameRoom.id)
+        .where(
+            GamePlayer.user_id == user_id,
+            GamePlayer.left_at.is_(None),
+            GameRoom.status != RoomStatus.CLOSED,
+        )
+        .order_by(GamePlayer.joined_at.desc(), GameRoom.id)
+        .limit(limit)
+    )
+    return (await db.scalars(query)).all()

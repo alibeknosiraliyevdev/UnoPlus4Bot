@@ -1,0 +1,46 @@
+import type { Card, Color } from "../types/api";
+import { ApiError, ConnectionError } from "./api";
+
+export const COLOR_NAMES: Record<Color, string> = {
+  red: "Qizil",
+  blue: "Ko'k",
+  green: "Yashil",
+  yellow: "Sariq",
+};
+
+const VALUE_NAMES: Record<string, string> = {
+  skip: "o'tkazib yuborish",
+  reverse: "teskari yo'nalish",
+  draw_two: "+2",
+  wild: "Rang tanlash",
+  wild_draw_four: "Rang tanlash +4",
+};
+
+export function cardName(card: Card): string {
+  const value = VALUE_NAMES[card.value] ?? card.value;
+  return card.color ? `${COLOR_NAMES[card.color]} ${value}` : value;
+}
+
+const ERRORS: Record<string, string> = {
+  room_not_found: "Xona topilmadi. Kodni tekshiring.",
+  room_closed: "Bu xona yopilgan.",
+  room_playing: "Bu xonada o'yin allaqachon boshlangan.",
+  room_full: "Bu xonada bo'sh joy qolmagan.",
+  not_room_owner: "O'yinni faqat xona egasi boshlaydi.",
+  not_enough_players: "Boshlash uchun kamida 2 o'yinchi kerak.",
+  game_not_found: "Bu o'yin topilmadi.",
+  game_finished: "O'yin tugagan.",
+  not_your_turn: "Navbat sizda emas.",
+  wrong_phase: "Hozir bunday yurib bo'lmaydi.",
+  card_not_playable: "Bu karta mos kelmaydi.",
+  only_drawn_card: "Faqat hozir olgan kartangizni tashlay olasiz.",
+  cannot_call_uno: "UNO deyish uchun qo'lingizda 2 ta karta qolishi kerak.",
+  nobody_to_catch: "Kech qoldingiz, tutib bo'lmadi.",
+  unauthorized: "Seans tugadi. Ilovani yopib, Telegram'dan qayta oching.",
+};
+
+export function errorText(error: unknown): string {
+  if (error instanceof ConnectionError) return "Serverga ulanib bo'lmadi. Internetni tekshiring.";
+  const known = error instanceof ApiError ? ERRORS[error.code] : undefined;
+  return known ?? "Kutilmagan xato. Birozdan keyin qayta urinib ko'ring.";
+}

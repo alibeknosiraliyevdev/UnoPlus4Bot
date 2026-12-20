@@ -2,8 +2,8 @@
 
 A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
 
-**Status:** phase 6 of 12. The bot registers players, opens rooms, and lets friends join by link. The
-API can run complete games, but there is no screen to play on yet: that is the Mini App in phase 7.
+**Status:** phase 7 of 12. Complete games can be played in the Mini App. It is not online yet, so for
+now it opens only in a browser on the developer's computer.
 
 | Part       | Technology                            |
 | ---------- | ------------------------------------- |
@@ -70,8 +70,15 @@ Use a separate terminal for each:
 
 ```powershell
 cd backend; python -m app.bot.main              # bot: goes online with the token in .env
-cd backend; uvicorn app.main:app --reload       # API: http://127.0.0.1:8000/docs
+cd backend; uvicorn app.main:app --reload --port 8010   # API: http://127.0.0.1:8010/docs
 cd frontend; npm run dev                        # Mini App: http://localhost:5173
+```
+
+To play on your own computer, start the database, the API and the Mini App, then print one sign-in link
+per test player and open each in a separate private window:
+
+```powershell
+cd backend; python -m scripts.dev_login 1 2
 ```
 
 Run only one bot process per token. Use a separate test bot for development.

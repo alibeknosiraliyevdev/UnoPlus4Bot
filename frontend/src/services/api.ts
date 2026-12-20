@@ -1,0 +1,95 @@
+import type { Color, Game, HistoryRow, LeaderboardRow, Me, Room, Statistics } from "../types/api";
+import { getInitData } from "./telegram";
+
+/** The server refused the request. `code` says why. */
+export class ApiError extends Error {
+  readonly code: string;
+
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
+}
+
+/** No answer came from the server. */
+export class ConnectionError extends Error {}
+
+let token: string | null = null;
+
+async function send(method: string, path: string, body?: object): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body) headers["Content-Type"] = "application/json";
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method,
+      headers,
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new ConnectionError();
+  }
+  // The server is down, but the proxy in front of it answers.
+  if (response.status >= 502 && response.status <= 504) throw new ConnectionError();
+  return response;
+}
+
+async function read<T>(response: Response): Promise<T> {
+  if (response.status === 204) return undefined as T;
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(body?.error?.code ?? "internal_error");
+  return body as T;
+}
+
+async function request<T>(method: string, path: string, body?: object): Promise<T> {
+  let response = await send(method, path, body);
+  if (response.status === 401 && token) {
+    // The session ran out. Telegram's data may still be fresh enough for a new one.
+    await signIn();
+    response = await send(method, path, body);
+  }
+  return read<T>(response);
+}
+
+export async function signIn(): Promise<Me> {
+  token = null;
+  const response = await send("POST", "/auth/telegram", { init_data: getInitData() });
+  const result = await read<{ access_token: string; user: Me }>(response);
+  token = result.access_token;
+  return result.user;
+}
+
+export type GameAction =
+  | { type: "play"; card_id: number; color?: Color }
+  | { type: "choose-color"; color: Color }
+  | { type: "challenge"; accept: boolean }
+  | { type: "draw" | "pass" | "uno" | "catch" };
+
+export async function act(gameId: string, { type, ...fields }: GameAction): Promise<Game> {
+  const path = `/games/${gameId}/${type}`;
+  // The server applies an ID only once, so it is safe to repeat the request after a lost answer.
+  const body = { ...fields, action_id: crypto.randomUUID() };
+  try {
+    return await request<Game>("POST", path, body);
+  } catch (error) {
+    if (!(error instanceof ConnectionError)) throw error;
+    return request<Game>("POST", path, body);
+  }
+}
+
+export const getGame = (id: string) => request<Game>("GET", `/games/${id}`);
+export const getRooms = () => request<Room[]>("GET", "/rooms");
+export const getRoom = (id: string) => request<Room>("GET", `/rooms/${id}`);
+export const openRoom = () => request<Room>("POST", "/rooms");
+export const leaveRoom = (id: string) => request<void>("POST", `/rooms/${id}/leave`);
+export const startGame = (roomId: string) => request<Game>("POST", `/rooms/${roomId}/start`);
+export const getStatistics = () => request<Statistics>("GET", "/users/me/stats");
+export const getHistory = () => request<HistoryRow[]>("GET", "/users/me/history");
+export const getLeaderboard = () => request<LeaderboardRow[]>("GET", "/leaderboard");
+
+export async function joinRoom(code: string): Promise<Room> {
+  const room = await request<{ id: string }>("GET", `/rooms/by-code/${encodeURIComponent(code)}`);
+  return request<Room>("POST", `/rooms/${room.id}/join`, { code });
+}

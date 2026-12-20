@@ -30,7 +30,8 @@ function turnText(game: Game, isMyTurn: boolean): string {
 }
 
 /** Whether the room stays open after the game. */
-const canReplay = (room: Room | null) => room?.mode === "private" && room.status !== "closed";
+const canReplay = (room: Room | null) =>
+  room !== null && room.mode !== "quick" && room.status !== "closed";
 
 export function GameTable() {
   const { screen, game, room, me, busy, deadline, watchGame, watchReplay, act, sendMessage, go, enterRoom } =
@@ -50,7 +51,7 @@ export function GameTable() {
   const leave = useCallback(async () => {
     const { game, go, leaveRoom } = useApp.getState();
     if (!game || game.results) {
-      // Friends who go home give up their seat. With nobody to play with, the room closes.
+      // Players who go home give up their seat. With nobody to play with, the room closes.
       if (game && canReplay(useApp.getState().room)) await leaveRoom();
       go({ name: "home" });
     } else if (await confirmAction("O'yindan chiqasizmi? Bu mag'lubiyat hisoblanadi.")) {
@@ -59,7 +60,7 @@ export function GameTable() {
   }, []);
   useEffect(() => showBackButton(leave), [leave]);
 
-  const replayRoomId = game?.results && room?.mode === "private" ? game.room_id : null;
+  const replayRoomId = game?.results && room && room.mode !== "quick" ? game.room_id : null;
   useEffect(
     () => (replayRoomId ? watchReplay(replayRoomId) : undefined),
     [replayRoomId, watchReplay],

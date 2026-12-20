@@ -25,7 +25,7 @@ MAX_ABSENCE = timedelta(seconds=25)
 # A room whose game never starts is closed after this long without any change, so that the game does
 # not begin with people who sat down the day before.
 MAX_ROOM_IDLE = timedelta(hours=12)
-# After a game, friends have this long to begin another one.
+# After a game, the players have this long to begin another one.
 MAX_REPLAY_WAIT = timedelta(minutes=10)
 
 

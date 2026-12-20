@@ -6,9 +6,9 @@ interface Props {
   game: Game;
   myId: number;
   busy: boolean;
-  /** Friends stay in their private room. Other rooms close with the game. */
+  /** A quick room closes with the game. In the others the players can stay. */
   mode?: Room["mode"];
-  /** Nobody is left in the private room to play with. */
+  /** Nobody is left in the room to play with. */
   isClosed: boolean;
   onPlayAgain: () => void;
   onHome: () => void;
@@ -32,12 +32,13 @@ export function ResultsDialog({ game, myId, busy, mode, isClosed, onPlayAgain, o
         ))}
       </ol>
       <div className="flex flex-col gap-2">
-        {isClosed && mode !== "quick" && mode !== "group" && (
-          <p className="text-center">Boshqa o'yinchi qolmadi, xona yopildi.</p>
+        {isClosed && mode !== "quick" && (
+          <p className="text-center">
+            Boshqa o'yinchi qolmadi, xona yopildi.
+            {mode === "group" && " Yangi o'yin uchun guruhda /uno yuboring."}
+          </p>
         )}
-        {mode === "group" ? (
-          <p className="text-center">Yangi o'yin uchun guruhda /uno yuboring.</p>
-        ) : (
+        {!(isClosed && mode === "group") && (
           <Button disabled={busy} onClick={onPlayAgain}>
             {mode === "quick" ? "Yana o'ynash" : isClosed ? "Yangi xona ochish" : "Qayta o'ynash"}
           </Button>

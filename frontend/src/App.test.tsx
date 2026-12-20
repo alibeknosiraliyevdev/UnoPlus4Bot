@@ -534,14 +534,25 @@ test("when the others have gone, a new room can be opened", async () => {
   expect(requests.some((r) => r.path === "/rooms/room/leave")).toBe(false);
 });
 
-test("after a group game the next one starts in the group", async () => {
-  const playing = makeRoom({ mode: "group", status: "playing", active_game_id: "game" });
-  await openGame(
-    { phase: "finished", results: RESULTS, seconds_left: null },
-    { "GET /rooms/room": playing },
-  );
+test("a group can play again, and anyone may start", async () => {
+  const group = { mode: "group", owner_id: 2 } as const;
+  await openGame(FINISHED, {
+    "GET /rooms/room": makeRoom({ ...group, status: "playing", active_game_id: "game" }),
+    "WATCH /rooms/room": makeRoom(group),
+  });
 
-  expect(screen.getByText(/guruhda \/uno yuboring/)).toBeTruthy();
+  fireEvent.click(button("Qayta o'ynash"));
+
+  expect(await screen.findByRole("button", { name: "O'yinni boshlash" })).toBeTruthy();
+});
+
+test("when the group's room has closed, the next one is opened in the group", async () => {
+  await openGame(FINISHED, {
+    "GET /rooms/room": makeRoom({ mode: "group", status: "playing", active_game_id: "game" }),
+    "WATCH /rooms/room": failure(409, "room_closed"),
+  });
+
+  expect(await screen.findByText(/guruhda \/uno yuboring/)).toBeTruthy();
   noButton("Yangi xona ochish");
 });
 

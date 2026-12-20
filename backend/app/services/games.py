@@ -1,6 +1,6 @@
 """Playing games.
 
-Friends in a private room can play again. Other rooms are for one game and close when it ends.
+Friends and groups can play again in their room. A quick room closes when its game ends.
 
 PostgreSQL holds the state of every game. Each function locks the game's room first, so actions on
 one game are applied one at a time.
@@ -257,8 +257,8 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
     game.status = GameStatus.FINISHED
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
-    is_private = room.mode is RoomMode.PRIVATE
-    room.status = RoomStatus.OPEN if is_private else RoomStatus.CLOSED
+    is_quick = room.mode is RoomMode.QUICK
+    room.status = RoomStatus.CLOSED if is_quick else RoomStatus.OPEN
     await _delete_messages(db, game)
     _leave_notice(db, game, room)
     # In order of ID: two games ending at once then lock shared players in the same order.

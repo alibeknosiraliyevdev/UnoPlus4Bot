@@ -24,7 +24,7 @@ class RoomStatus(StrEnum):
 
 
 class GameRoom(TimestampMixin, Base):
-    """Where players gather for a game. Only friends in a private room can play another one."""
+    """Where players gather for a game. Except in quick rooms, they can then play another one."""
 
     __tablename__ = "game_rooms"
     __table_args__ = (

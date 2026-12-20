@@ -1,6 +1,7 @@
 """Messages in Telegram about what happens in the app."""
 
 import asyncio
+from random import Random
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from sqlalchemy import func, select, update
 
 from api.helpers import Player, error, open_room, start_game
 from api.test_clock import expire_turns, finish_waiting, quick_play
+from api.test_games import take_turn
 from app.bot import texts
 from app.database import Sessions
 from app.models import GameNotice, GameRoom, RoomStatus
@@ -88,6 +90,28 @@ async def test_group_game_is_announced_in_the_group(
     [(chat, text)] = await collect(sessions, bot, telegram)
     assert chat == GROUP
     assert "G'olib: User2" in text
+
+
+async def test_group_can_play_again(
+    players: list[Player], sessions: Sessions, bot: Bot, telegram: FakeTelegram
+) -> None:
+    people = {player.id: player for player in players}
+    room = await open_group(sessions, *players)
+    start = f"/rooms/{room['id']}/start"
+    game = (await players[0].post(start)).json()
+    rng = Random(1)
+    while not game["results"]:
+        game = await take_turn(people[game["current_player_id"]], rng, game["id"])
+
+    [(chat, text)] = await collect(sessions, bot, telegram)
+    assert chat == GROUP
+    assert "G'olib" in text and texts.NEW_GAME not in text
+    assert button(telegram) == (texts.PLAY_AGAIN_BUTTON, room["invitation_link"])
+
+    # /uno leads to the same room, and anyone there can start the next game.
+    async with sessions.begin() as db:
+        assert str((await open_group_room(db, players[1].id, GROUP)).room.id) == room["id"]
+    assert (await players[2].post(start)).json()["id"] != game["id"]
 
 
 async def test_group_rooms_refuse_outsiders(

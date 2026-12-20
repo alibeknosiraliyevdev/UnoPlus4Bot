@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser, Db
 from app.models import User
+from app.schemas.chat import MessageOut, NewMessage
 from app.schemas.games import (
     AnswerDrawFour,
     CardOut,
@@ -18,6 +19,7 @@ from app.schemas.games import (
     seconds_until,
 )
 from app.schemas.users import PublicUser
+from app.services.chat import get_messages, send_message
 from app.services.games import Action, GameState, act, get_game
 
 router = APIRouter(prefix="/games/{game_id}", tags=["games"])
@@ -55,6 +57,10 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
         ]
         if finished
         else None,
+        messages=[
+            MessageOut(id=m.id, user_id=user.id, name=PublicUser.of(user).name, text=m.text)
+            for m, user in await get_messages(db, state.game.id)
+        ],
     )
 
 
@@ -68,6 +74,12 @@ async def _act(
 @router.get("")
 async def read_game(game_id: UUID, user: CurrentUser, db: Db) -> GameOut:
     return await describe_game(db, await get_game(db, game_id, user.id), user.id)
+
+
+@router.post("/messages", status_code=204)
+async def write_message(game_id: UUID, body: NewMessage, user: CurrentUser, db: Db) -> None:
+    """Say something to the other players. At most five messages in ten seconds."""
+    await send_message(db, game_id, user.id, body.text)
 
 
 @router.post("/play")

@@ -42,6 +42,7 @@ const ERRORS: Record<string, string> = {
   cannot_call_uno: "UNO deyish uchun qo'lingizda 2 ta karta qolishi kerak.",
   nobody_to_catch: "Kech qoldingiz, tutib bo'lmadi.",
   too_many_complaints: "Siz ko'p shikoyat yubordingiz. Bir soatdan keyin urinib ko'ring.",
+  too_many_messages: "Juda tez yozyapsiz. Bir necha soniyadan keyin urinib ko'ring.",
   unauthorized: "Seans tugadi. Ilovani yopib, Telegram'dan qayta oching.",
 };
 

@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.game_engine import Card, Color, Phase, Value
+from app.schemas.chat import MessageOut
 from app.schemas.users import PublicUser
 
 
@@ -66,6 +67,9 @@ class GameOut(BaseModel):
     seconds_left: float | None
     uno_pending_player_id: int | None = Field(description="Has not called UNO and can be caught")
     results: list[ResultOut] | None = Field(description="Set once the game is over")
+    messages: list[MessageOut] = Field(
+        description="The newest ones, in order. A new message does not change `version`"
+    )
 
 
 def seconds_until(deadline: datetime | None) -> float | None:

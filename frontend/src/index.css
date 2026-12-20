@@ -84,6 +84,18 @@ body {
   animation: pick-up 260ms ease-out;
 }
 
+/* Something a player says pops up next to them. */
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.bubble {
+  animation: pop 160ms ease-out;
+}
+
 dialog::backdrop {
   background: rgb(20 12 40 / 0.6);
 }

@@ -87,6 +87,8 @@ export const openRoom = () => request<Room>("POST", "/rooms");
 export const quickPlay = () => request<Room>("POST", "/rooms/quick");
 export const leaveRoom = (id: string) => request<void>("POST", `/rooms/${id}/leave`);
 export const startGame = (roomId: string) => request<Game>("POST", `/rooms/${roomId}/start`);
+export const sendMessage = (gameId: string, text: string) =>
+  request<void>("POST", `/games/${gameId}/messages`, { text });
 export const complain = (text: string) => request<void>("POST", "/complaints", { text });
 export const getStatistics = () => request<Statistics>("GET", "/users/me/stats");
 export const getHistory = () => request<HistoryRow[]>("GET", "/users/me/history");

@@ -3,10 +3,13 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Button } from "../components/Button";
 import { Card, CardBack, COLOR_VALUES, Shape } from "../components/Card";
 import { Loading } from "../components/Status";
+import { Bubble } from "../features/game/Bubble";
+import { ChatDialog } from "../features/game/ChatDialog";
 import { ColorDialog } from "../features/game/ColorDialog";
 import { Hand } from "../features/game/Hand";
 import { Opponents } from "../features/game/Opponents";
 import { ResultsDialog } from "../features/game/ResultsDialog";
+import { useBubbles } from "../hooks/useBubbles";
 import { useSecondsLeft } from "../hooks/useSecondsLeft";
 import { openRoom, quickPlay } from "../services/api";
 import { confirmAction, showBackButton, vibrate } from "../services/telegram";
@@ -27,13 +30,19 @@ function turnText(game: Game, isMyTurn: boolean): string {
 }
 
 export function GameTable() {
-  const { screen, game, room, me, busy, deadline, watchGame, act, go, enterRoom } = useApp();
+  const { screen, game, room, me, busy, deadline, watchGame, act, sendMessage, go, enterRoom } =
+    useApp();
   const gameId = screen.name === "game" ? screen.gameId : null;
   useEffect(() => (gameId ? watchGame(gameId) : undefined), [gameId, watchGame]);
   const seconds = useSecondsLeft(deadline);
   const [wildCard, setWildCard] = useState<number | null>(null);
   /** The decision in which I called UNO in advance. */
   const [calledUno, setCalledUno] = useState<number | null>(null);
+
+  const bubbles = useBubbles(game?.messages);
+  const [isChatOpen, setChatOpen] = useState(false);
+  /** The newest message when the chat was last open. */
+  const [lastRead, setLastRead] = useState(0);
 
   const leave = useCallback(async () => {
     const { game, go, leaveRoom } = useApp.getState();
@@ -57,6 +66,14 @@ export function GameTable() {
   const forgetful = game.players.find(
     (player) => player.id === game.uno_pending_player_id && player.id !== me.id,
   );
+
+  const myBubble = bubbles[me.id];
+  const unread = game.messages.filter((m) => m.user_id !== me.id && m.id > lastRead).length;
+
+  function closeChat() {
+    setLastRead(game?.messages.at(-1)?.id ?? 0);
+    setChatOpen(false);
+  }
 
   function playCard(cardId: number) {
     vibrate("tap");
@@ -83,11 +100,26 @@ export function GameTable() {
         <p aria-label={game.direction === 1 ? "Yo'nalish: o'ngga" : "Yo'nalish: chapga"}>
           Yo'nalish <span aria-hidden="true">{game.direction === 1 ? "⟶" : "⟵"}</span>
         </p>
-        <button type="button" onClick={leave} className="-mr-2 min-h-11 px-2 font-semibold">
-          Chiqish
-        </button>
+        <div className="-mr-2 flex">
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            aria-label={unread ? `Chat, ${unread} ta yangi xabar` : "Chat"}
+            className="flex min-h-11 items-center gap-1.5 px-3 font-semibold"
+          >
+            Chat
+            {unread > 0 && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-xs text-ink">
+                {unread}
+              </span>
+            )}
+          </button>
+          <button type="button" onClick={leave} className="min-h-11 px-2 font-semibold">
+            Chiqish
+          </button>
+        </div>
       </div>
-      <Opponents game={game} myId={me.id} />
+      <Opponents game={game} myId={me.id} bubbles={bubbles} />
 
       {/* The cards shrink to the height that is left between the players and the controls. */}
       <div className="@container-size flex min-h-0 grow flex-col items-center justify-center gap-3">
@@ -117,7 +149,8 @@ export function GameTable() {
         )}
       </div>
 
-      <div className="flex min-h-28 shrink-0 flex-col items-center justify-end gap-3 px-4">
+      <div className="relative flex min-h-28 shrink-0 flex-col items-center justify-end gap-3 px-4">
+        {myBubble && <Bubble key={myBubble.id} message={myBubble} className="bottom-full" />}
         <div className="flex items-center gap-3 text-center text-lg font-semibold">
           <p role="status">{turnText(game, isMyTurn)}</p>
           {seconds !== null && (
@@ -179,6 +212,15 @@ export function GameTable() {
       )}
       {isMyTurn && game.phase === "choose_color" && !busy && (
         <ColorDialog onChoose={(color) => act({ type: "choose-color", color })} />
+      )}
+      {isChatOpen && !game.results && (
+        <ChatDialog
+          messages={game.messages}
+          myId={me.id}
+          notice={isMyTurn && seconds !== null ? `Navbat sizda, ${seconds} soniya qoldi` : null}
+          onSend={sendMessage}
+          onClose={closeChat}
+        />
       )}
       {game.results && (
         <ResultsDialog

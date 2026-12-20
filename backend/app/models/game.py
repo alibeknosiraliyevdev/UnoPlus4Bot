@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -83,6 +84,19 @@ class GameNotice(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     game_id: Mapped[UUID] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
+
+
+class GameMessage(Base):
+    """What a player wrote to the others during a game. Deleted when the game ends."""
+
+    __tablename__ = "game_messages"
+    __table_args__ = (Index("ix_game_messages_game_id_id", "game_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    game_id: Mapped[UUID] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[CreatedAt]
 
 
 class GameHistory(Base):

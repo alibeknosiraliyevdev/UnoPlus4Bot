@@ -510,6 +510,66 @@ test("after a group game the next one starts in the group", async () => {
   noButton("Yangi xona ochish");
 });
 
+// Chat
+
+const hello = { id: 1, user_id: 2, name: "Vali", text: "Salom" };
+
+test("a message appears next to its author and in the chat", async () => {
+  const requests = await openGame({}, { "POST /games/game/messages": 204 });
+  push("/games/game", makeGame({ messages: [hello] }));
+  const opponents = screen.getByRole("list", { name: "Raqiblar" });
+  expect(within(opponents).getByText("Salom")).toBeTruthy();
+
+  fireEvent.click(button("Chat, 1 ta yangi xabar"));
+  const dialog = screen.getByRole("dialog", { name: "Chat" });
+  expect(within(dialog).getByText("Vali")).toBeTruthy();
+  const input = within(dialog).getByLabelText("Xabar") as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "  Qalaysiz?  " } });
+  fireEvent.click(button("Yuborish"));
+  await waitFor(() => expect(input.value).toBe(""));
+  expect(actions(requests)[0]).toMatchObject({
+    path: "/games/game/messages",
+    body: { text: "Qalaysiz?" },
+  });
+
+  fireEvent.click(button("O'yinga qaytish"));
+  expect(button("Chat")).toBeTruthy();
+});
+
+test("an emoji is sent with one touch and the game goes on", async () => {
+  const requests = await openGame({}, { "POST /games/game/messages": 204 });
+  fireEvent.click(button("Chat"));
+  fireEvent.click(button("Kulgi"));
+
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Chat" })).toBeNull());
+  expect(actions(requests)[0].body).toEqual({ text: "\u{1F602}" });
+
+  push("/games/game", makeGame({ messages: [{ id: 2, user_id: 1, name: "Ali", text: "\u{1F602}" }] }));
+  expect(screen.getByText("\u{1F602}")).toBeTruthy();
+  expect(button("Chat")).toBeTruthy(); // My own message is not news.
+});
+
+test("a refused message is kept and explained", async () => {
+  await openGame({}, { "POST /games/game/messages": failure(429, "too_many_messages") });
+  fireEvent.click(button("Chat"));
+  const input = screen.getByLabelText("Xabar") as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "Salom" } });
+  fireEvent.click(button("Yuborish"));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Juda tez/);
+  expect(input.value).toBe("Salom");
+});
+
+test("old messages do not pop up, and a late answer does not remove new ones", async () => {
+  await openGame({ messages: [hello] });
+  expect(screen.queryByText("Salom")).toBeNull();
+
+  const news = { ...hello, id: 2, text: "Tezroq" };
+  push("/games/game", makeGame({ messages: [hello, news] }));
+  push("/games/game", makeGame({ messages: [hello] }));
+  expect(button("Chat, 2 ta yangi xabar")).toBeTruthy();
+});
+
 // Complaints
 
 test("a complaint is sent to the admin", async () => {

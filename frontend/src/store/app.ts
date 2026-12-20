@@ -35,8 +35,12 @@ interface AppState {
   leaveRoom(): Promise<void>;
   watchGame(id: string): () => void;
   act(action: api.GameAction): Promise<boolean>;
+  /** Say something to the other players. Returns what went wrong, if anything. */
+  sendMessage(text: string): Promise<string | null>;
   sendComplaint(text: string): Promise<void>;
 }
+
+const lastMessageId = (game: Game) => game.messages.at(-1)?.id ?? 0;
 
 const clockTime = (secondsLeft: number | null) =>
   secondsLeft === null ? null : performance.now() + secondsLeft * 1000;
@@ -87,7 +91,11 @@ export const useApp = create<AppState>()((set, get) => {
   function showGame(game: Game): void {
     const { game: previous, me } = get();
     // An answer and an update can arrive in the wrong order.
-    if (previous?.id === game.id && previous.version > game.version) return;
+    if (previous?.id === game.id) {
+      if (previous.version > game.version) return;
+      const isOlder = lastMessageId(previous) > lastMessageId(game);
+      if (previous.version === game.version && isOlder) return;
+    }
     const myTurn = game.current_player_id === me?.id && game.phase !== "finished";
     if (myTurn && previous?.current_player_id !== me?.id) vibrate("turn");
     set({ game, deadline: clockTime(game.seconds_left) });
@@ -158,6 +166,18 @@ export const useApp = create<AppState>()((set, get) => {
       const { screen } = get();
       if (screen.name !== "game") return Promise.resolve(false);
       return perform(async () => showGame(await api.act(screen.gameId, action)));
+    },
+
+    // Not through `perform`: writing must not hold up the game.
+    async sendMessage(text) {
+      const { screen } = get();
+      if (screen.name !== "game") return null;
+      try {
+        await api.sendMessage(screen.gameId, text);
+        return null;
+      } catch (error) {
+        return errorText(error);
+      }
     },
 
     async sendComplaint(text) {

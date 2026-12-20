@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 from app.game_engine import GameRuleError
 from app.services.auth import AuthError
+from app.services.chat import TooManyMessagesError
 from app.services.complaints import TooManyComplaintsError
 from app.services.errors import RoomError, RoomErrorCode
 
@@ -47,6 +48,10 @@ async def _too_many_complaints(_: Request, error: Exception) -> JSONResponse:
     return _response(429, "too_many_complaints")
 
 
+async def _too_many_messages(_: Request, error: Exception) -> JSONResponse:
+    return _response(429, "too_many_messages")
+
+
 async def _invalid_request(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, RequestValidationError)
     # Without the input itself, which may be a secret.
@@ -70,6 +75,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RoomError, _room_error)
     app.add_exception_handler(GameRuleError, _rule_error)
     app.add_exception_handler(TooManyComplaintsError, _too_many_complaints)
+    app.add_exception_handler(TooManyMessagesError, _too_many_messages)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected_error)

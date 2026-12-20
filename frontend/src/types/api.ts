@@ -37,6 +37,13 @@ export interface GamePlayer extends PublicUser {
   card_count: number;
 }
 
+export interface Message {
+  id: number;
+  user_id: number;
+  name: string;
+  text: string;
+}
+
 export interface Game {
   id: string;
   version: number;
@@ -54,6 +61,8 @@ export interface Game {
   seconds_left: number | null;
   uno_pending_player_id: number | null;
   results: { user_id: number; placement: number; score: number }[] | null;
+  /** The newest ones. A new message does not change `version`. */
+  messages: Message[];
 }
 
 export interface Statistics {

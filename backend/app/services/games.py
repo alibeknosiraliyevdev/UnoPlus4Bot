@@ -9,13 +9,14 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.game_engine import MIN_PLAYERS, TURN_SECONDS, Event, Phase, UnoGame
 from app.models import (
     Game,
     GameHistory,
+    GameMessage,
     GameNotice,
     GameResult,
     GameRoom,
@@ -95,10 +96,10 @@ async def get_game(db: AsyncSession, game_id: UUID, user_id: int) -> GameState:
     if game is None:
         raise RoomError(RoomErrorCode.GAME_NOT_FOUND)
     if _is_expired(game):
-        state, _ = await _lock_game(db, game_id)
+        state, _ = await lock_game(db, game_id)
     else:
         state = GameState(game, UnoGame.from_dict(game.snapshot))
-    _check_access(state, user_id)
+    check_access(state, user_id)
     return state
 
 
@@ -106,8 +107,8 @@ async def act(
     db: AsyncSession, game_id: UUID, user_id: int, action_id: UUID, name: str, action: Action
 ) -> GameState:
     """Apply a player's action. Repeating an action ID returns the state without applying it."""
-    state, room = await _lock_game(db, game_id)
-    _check_access(state, user_id)
+    state, room = await lock_game(db, game_id)
+    check_access(state, user_id)
     repeated = select(GameHistory.id).where(
         GameHistory.game_id == game_id,
         GameHistory.user_id == user_id,
@@ -181,14 +182,14 @@ async def _abort(db: AsyncSession, game: Game, room: GameRoom) -> None:
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
     game.snapshot_version += 1
-    room.status = RoomStatus.CLOSED
+    await _close_room(db, room, game)
     _leave_notice(db, game, room)
     _log(db, game, "abort", [])
     await db.flush()
     await queries.announce(db, room)
 
 
-def _check_access(state: GameState, user_id: int) -> None:
+def check_access(state: GameState, user_id: int) -> None:
     """To people who do not play in it, a game does not exist."""
     if user_id not in state.engine.players:
         raise RoomError(RoomErrorCode.GAME_NOT_FOUND)
@@ -204,7 +205,7 @@ async def _time_out(db: AsyncSession, state: GameState, room: GameRoom) -> None:
     await _apply(db, state, room, "timeout", lambda engine: engine.timeout())
 
 
-async def _lock_game(db: AsyncSession, game_id: UUID) -> tuple[GameState, GameRoom]:
+async def lock_game(db: AsyncSession, game_id: UUID) -> tuple[GameState, GameRoom]:
     """Lock the game and bring it up to date."""
     room, game = await _lock_rows(db, game_id)
     state = GameState(game, UnoGame.from_dict(game.snapshot))
@@ -253,7 +254,7 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
     game.status = GameStatus.FINISHED
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
-    room.status = RoomStatus.CLOSED
+    await _close_room(db, room, game)
     _leave_notice(db, game, room)
     # In order of ID: two games ending at once then lock shared players in the same order.
     for result in sorted(state.engine.results(), key=lambda result: result.player):
@@ -274,6 +275,12 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
                 total_score=UserStatistics.total_score + result.score,
             )
         )
+
+
+async def _close_room(db: AsyncSession, room: GameRoom, game: Game) -> None:
+    """After the game. What the players wrote to each other is not kept."""
+    room.status = RoomStatus.CLOSED
+    await db.execute(delete(GameMessage).where(GameMessage.game_id == game.id))
 
 
 def _leave_notice(db: AsyncSession, game: Game, room: GameRoom) -> None:

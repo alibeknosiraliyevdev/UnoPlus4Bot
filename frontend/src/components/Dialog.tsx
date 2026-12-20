@@ -4,10 +4,12 @@ interface Props {
   title: string;
   /** Called when the player dismisses the dialog. Without it the dialog stays open. */
   onClose?: () => void;
+  /** Near the top, for dialogs in which the keyboard opens. */
+  atTop?: boolean;
   children: ReactNode;
 }
 
-export function Dialog({ title, onClose, children }: Props) {
+export function Dialog({ title, onClose, atTop, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -19,7 +21,7 @@ export function Dialog({ title, onClose, children }: Props) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className="m-auto w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-page p-5 text-text"
+      className={`${atTop ? "mx-auto mt-14 mb-auto" : "m-auto"} w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-page p-5 text-text`}
       onCancel={(event) => {
         event.preventDefault();
         onClose?.();

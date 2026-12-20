@@ -69,6 +69,17 @@ async def people(server: AsyncClient) -> list[Player]:
     return [await sign_in(server, number) for number in (1, 2, 3)]
 
 
+async def test_messages_arrive_at_once(people: list[Player]) -> None:
+    game = await start_game(*people)
+    async with watch(people[1], f"/games/{game['id']}") as socket:
+        await socket.until(lambda g: g["messages"] == [])
+
+        await people[0].post(f"/games/{game['id']}/messages", text="Salom")
+
+        state = await socket.until(lambda g: bool(g["messages"]))
+        assert state["messages"][0]["text"] == "Salom"
+
+
 async def test_lobby_shows_changes_made_by_any_process(
     people: list[Player], committed_sessions: Sessions
 ) -> None:

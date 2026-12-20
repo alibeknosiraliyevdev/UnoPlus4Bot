@@ -10,6 +10,7 @@ from httpx2 import AsyncClient
 from sqlalchemy import func, select, update
 
 from api.helpers import Player, error, open_room, sign_in, start_game
+from api.test_games import by_turn, go_out, settle_first_card
 from app.database import Sessions
 from app.game_engine import Event, Phase, UnoGame
 from app.models import Game, GameHistory, GamePlayer, GameResult, GameRoom, GameStatus
@@ -86,6 +87,22 @@ async def test_a_game_without_players_is_stopped(
     async with sessions() as db:
         assert await db.scalar(select(func.count()).select_from(GameResult)) == 0
     assert error(await players[0].post(f"/rooms/{game['room_id']}/start")) == (409, "room_closed")
+
+
+async def test_a_won_game_ends_with_results_when_the_others_are_gone(
+    players: list[Player], sessions: Sessions
+) -> None:
+    game = await settle_first_card(await start_game(*players), players)
+    _, winner = by_turn(game, players)
+    await go_out(sessions, game["id"], winner.id)
+
+    for _ in range(MAX_MISSED_TURNS * 2):
+        await expire_turns(sessions)
+        await tick(sessions)
+
+    results = (await winner.get(f"/games/{game['id']}")).json()["results"]
+    assert (results[0]["user_id"], len(results)) == (winner.id, 3)
+    assert (await winner.get("/users/me/stats")).json()["wins"] == 1
 
 
 async def test_one_action_keeps_the_game_going(players: list[Player], sessions: Sessions) -> None:

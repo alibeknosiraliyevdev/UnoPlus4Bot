@@ -17,17 +17,14 @@ interface Props {
 export function ResultsDialog({ game, myId, busy, mode, isClosed, onPlayAgain, onHome }: Props) {
   const results = game.results ?? [];
   const winner = results[0];
-  // Players who left are no longer in the list of players.
-  const name = (id?: number) =>
-    game.players.find((player) => player.id === id)?.name ?? "O'yindan chiqqan o'yinchi";
   return (
-    <Dialog title={winner?.user_id === myId ? "Siz yutdingiz!" : `${name(winner?.user_id)} yutdi`}>
+    <Dialog title={winner?.user_id === myId ? "Siz yutdingiz!" : `${winner?.name} yutdi`}>
       <p className="mb-3">G'olib {winner?.score} ochko oldi.</p>
       <ol className="mb-5 divide-y divide-panel">
         {results.map((result) => (
           <li key={result.user_id} className="flex gap-3 py-2">
             <span className="w-6 font-display">{result.placement}</span>
-            {name(result.user_id)}
+            {result.name}
           </li>
         ))}
       </ol>

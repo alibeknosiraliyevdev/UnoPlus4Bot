@@ -34,13 +34,11 @@ def test_card_points(name: str, points: int) -> None:
     assert card_points(take(list(DECK), name)[0]) == points
 
 
-def test_winner_scores_all_remaining_points_and_equal_losers_share_a_place() -> None:
-    pool = list(DECK)
-    hands = {1: take(pool, "w"), 2: [], 3: take(pool, "r5"), 4: take(pool, "b3 b2")}
-
-    assert standings(hands, winner=2) == [
-        PlayerResult(2, 1, 60, 0),
-        PlayerResult(3, 2, 0, 5),
-        PlayerResult(4, 2, 0, 5),
-        PlayerResult(1, 4, 0, 50),
+def test_places_follow_the_order_of_going_out_and_only_the_winner_scores() -> None:
+    assert standings([2, 3, 1], winner_score=60, left=[5, 4]) == [
+        PlayerResult(2, 1, 60),
+        PlayerResult(3, 2, 0),
+        PlayerResult(1, 3, 0),
+        PlayerResult(4, 4, 0),
+        PlayerResult(5, 5, 0),
     ]

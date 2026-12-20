@@ -36,10 +36,12 @@ class CardOut(BaseModel):
 
 class GamePlayerOut(PublicUser):
     card_count: int
+    place: int | None = Field(description="Set once the player has no cards left")
 
 
 class ResultOut(BaseModel):
     user_id: int
+    name: str = Field(description="Given here because the player may have left the game")
     placement: int
     score: int
 

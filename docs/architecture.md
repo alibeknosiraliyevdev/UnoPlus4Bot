@@ -358,7 +358,8 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 
 - A game is one round.
 - Only members of a Telegram group can join its room.
-- A player who leaves is removed from the game, and the last one remaining wins.
+- A game goes on until only one player has cards. The first to run out of cards wins.
+- A player who leaves is removed from the game. If nobody has won yet, the last one remaining wins.
 - A decision has 30 seconds. Then the player draws one card and loses the turn.
 - A player who misses three turns in a row is out, as if they had left.
 - PostgreSQL replaces Redis for locks and messages between processes. Redis can be added if there are

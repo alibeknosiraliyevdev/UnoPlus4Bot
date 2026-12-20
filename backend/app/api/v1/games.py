@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser, Db
+from app.game_engine import Phase
 from app.models import GameHistory, User
 from app.schemas.chat import MessageOut, NewMessage
 from app.schemas.games import (
@@ -31,8 +32,10 @@ UNO_CALL = "uno"
 async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> GameOut:
     """Build the response only from the player's own view, never from the full state."""
     view = state.engine.view_for(user_id)
-    users = {u.id: u for u in await db.scalars(select(User).where(User.id.in_(view.players)))}
-    finished = state.engine.winner is not None
+    results = state.engine.results() if view.phase is Phase.FINISHED else None
+    ids = {*view.players, *(result.player for result in results or [])}
+    users = {u.id: u for u in await db.scalars(select(User).where(User.id.in_(ids)))}
+    places = {player: place for place, player in enumerate(view.finished, start=1)}
     return GameOut(
         id=state.game.id,
         version=state.game.snapshot_version,
@@ -40,7 +43,9 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
         phase=view.phase,
         players=[
             GamePlayerOut(
-                **PublicUser.of(users[player]).model_dump(), card_count=view.card_counts[player]
+                **PublicUser.of(users[player]).model_dump(),
+                card_count=view.card_counts[player],
+                place=places.get(player),
             )
             for player in view.players
         ],
@@ -57,10 +62,15 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
         pending_draw=view.pending_draw,
         last_uno_call=await _last_uno_call(db, state),
         results=[
-            ResultOut(user_id=r.player, placement=r.placement, score=r.score)
-            for r in state.engine.results()
+            ResultOut(
+                user_id=r.player,
+                name=PublicUser.of(users[r.player]).name,
+                placement=r.placement,
+                score=r.score,
+            )
+            for r in results
         ]
-        if finished
+        if results
         else None,
         messages=[
             MessageOut(id=m.id, user_id=user.id, name=PublicUser.of(user).name, text=m.text)

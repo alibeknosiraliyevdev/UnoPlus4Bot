@@ -14,7 +14,7 @@ def act_randomly(game: UnoGame, rng: Random) -> None:
     """Make one legal move. Sometimes forget UNO, catch someone, run out of time or leave."""
     player = game.current_player
     if game.uno_pending is not None and rng.random() < 0.5:
-        caller = rng.choice(game.players)
+        caller = rng.choice(game.active_players)
         (game.call_uno if caller == game.uno_pending else game.catch_uno)(caller)
         return
     if rng.random() < 0.05:
@@ -54,15 +54,20 @@ def test_random_games_stay_consistent_and_finish(players: int) -> None:
             if game.phase is Phase.CHOOSE_COLOR:
                 assert game.color is None
             elif game.color is None:
-                assert game.winner is not None and game.top_card.is_wild
+                assert not game.active_players and game.top_card.is_wild
+            if game.active_players:
+                assert len(game.active_players) >= 2
+                assert all(not game.hands[p] for p in game.finished if p in game.hands)
+                # Only the color of the last card is left to choose for someone without cards.
+                is_active = game.current_player in game.active_players
+                assert is_active or game.phase is Phase.CHOOSE_COLOR
             draw_cards = (Value.DRAW_TWO, Value.WILD_DRAW_FOUR)
             assert game.pending_draw == 0 or game.top_card.value in draw_cards
         results = game.results()  # raises if the game did not finish
         assert results[0].player == game.winner
         assert [r.placement for r in results].count(1) == 1
         assert {r.player for r in results} == set(range(1, players + 1))
-        assert max(r.placement for r in results) <= players
-        assert results[0].score == sum(r.hand_points for r in results[1:])
+        assert [r.placement for r in results] == list(range(1, players + 1))
 
 
 def test_restored_game_continues() -> None:
@@ -84,6 +89,16 @@ def test_game_waiting_for_a_challenge_continues_after_the_rules_changed() -> Non
     restored = UnoGame.from_dict(saved)
 
     assert (restored.phase, restored.pending_draw, restored.current_player) == (Phase.PLAY, 4, B)
+
+
+def test_game_finished_under_the_old_rules_keeps_its_standings() -> None:
+    saved = make_game("w r5", "r1", "r2 r3", "").to_dict()
+    del saved["finished"], saved["winner_score"]
+    saved |= {"phase": "finished", "winner": 4}
+
+    restored = UnoGame.from_dict(saved)
+
+    assert [(r.player, r.score) for r in restored.results()] == [(4, 61), (2, 0), (3, 0), (1, 0)]
 
 
 def test_damaged_save_is_rejected() -> None:

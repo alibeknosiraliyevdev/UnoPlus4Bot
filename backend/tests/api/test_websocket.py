@@ -124,7 +124,7 @@ async def test_every_player_gets_each_move_with_only_their_own_cards(people: lis
     hands = [{card["id"] for card in state["hand"]} for state in after]
     assert not (hands[0] & hands[1] or hands[1] & hands[2] or hands[0] & hands[2])
     assert all(
-        set(player) == {"id", "name", "photo_url", "card_count"}
+        set(player) == {"id", "name", "photo_url", "card_count", "place"}
         for state in after
         for player in state["players"]
     )

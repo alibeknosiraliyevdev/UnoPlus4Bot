@@ -19,7 +19,7 @@ from app.game_engine.rules import (
     GameRuleError,
     is_playable,
 )
-from app.game_engine.scoring import PlayerResult, standings
+from app.game_engine.scoring import PlayerResult, hand_points, standings
 from app.game_engine.turn_manager import seat_after
 
 
@@ -37,6 +37,7 @@ class PlayerView:
     """What one player may know about the game."""
 
     players: list[int]
+    finished: list[int]
     card_counts: dict[int, int]
     hand: list[Card]
     playable_card_ids: list[int]
@@ -55,10 +56,12 @@ class PlayerView:
 class UnoGame:
     """One round of UNO. Actions return events, or raise GameRuleError and change nothing.
 
+    Players without cards are out. The others go on until only one of them still has cards.
+
     The whole state is secret: send clients `view_for` and events, never `to_dict`.
     """
 
-    players: list[int]
+    players: list[int]  # everyone at the table, also those without cards
     hands: dict[int, list[Card]]
     draw_pile: list[Card]  # the next card is last
     discard_pile: list[Card]  # the top card is last
@@ -76,8 +79,10 @@ class UnoGame:
     uno_pending: int | None = None
     # Cards from draw cards played on one another: the current player adds one or draws them.
     pending_draw: int = 0
-    winner: int | None = None
-    left: list[int] = field(default_factory=list)  # players who left, in order
+    # Players in the order of their places. The last one is added when the game ends.
+    finished: list[int] = field(default_factory=list)
+    winner_score: int = 0
+    left: list[int] = field(default_factory=list)  # players who left while they had cards, in order
     rng: Random = field(default_factory=SystemRandom, repr=False, compare=False)
 
     # Starting a game
@@ -138,16 +143,27 @@ class UnoGame:
     def top_card(self) -> Card:
         return self.discard_pile[-1]
 
+    @property
+    def winner(self) -> int | None:
+        """The first player who got rid of all cards. The others may still be playing."""
+        return self.finished[0] if self.finished else None
+
+    @property
+    def active_players(self) -> list[int]:
+        """Those who still have cards to get rid of, in seating order."""
+        return [player for player in self.players if player not in self.finished]
+
     def results(self) -> list[PlayerResult]:
         """Final standings, winner first."""
-        if self.winner is None:
+        if self.phase is not Phase.FINISHED:
             raise ValueError("the game is not finished")
-        return standings(self.hands, self.winner, self.left)
+        return standings(self.finished, self.winner_score, self.left)
 
     def view_for(self, player: int) -> PlayerView:
         self._require_player(player)
         return PlayerView(
             players=list(self.players),
+            finished=list(self.finished),
             card_counts={other: len(hand) for other, hand in self.hands.items()},
             hand=list(self.hands[player]),
             playable_card_ids=[card.id for card in self._playable_cards(player)],
@@ -201,7 +217,9 @@ class UnoGame:
         self.color = card.color
         events = [Event(EventType.PLAYED, player, {"card_id": card.id})]
         if not hand:
-            return events + self._finish(card)
+            if len(self.active_players) == 2:
+                return events + self._finish(card)
+            events += self._go_out(player)
         if not card.is_wild:
             return events + self._apply_effect(card)
         self._wait_for(Phase.CHOOSE_COLOR)
@@ -263,7 +281,7 @@ class UnoGame:
         """Report the player who has one card and did not call UNO."""
         self._require_player(player)
         target = self.uno_pending
-        if target is None or target == player:
+        if target is None or target == player or player in self.finished:
             raise GameRuleError(ErrorCode.NOBODY_TO_CATCH)
         self.uno_pending = None
         caught = Event(EventType.UNO_CAUGHT, target, {"by": player})
@@ -293,7 +311,8 @@ class UnoGame:
     def remove_player(self, player: int) -> list[Event]:
         """Take out a player who left. Their cards go back into the draw pile.
 
-        The last player remaining wins. Draw cards aimed at a player who leaves are cancelled.
+        A player who was already out of cards keeps their place. The game ends when only one player
+        with cards remains. Draw cards aimed at a player who leaves are cancelled.
         """
         self._require_player(player)
         if self.phase is Phase.FINISHED:
@@ -304,12 +323,13 @@ class UnoGame:
         was_current = player == self.current_player
 
         seat = self.players.index(player)
-        next_player = self.players[self._seat_after()] if was_current else self.current_player
+        next_player = self.players[self._next_seat()] if was_current else self.current_player
         del self.players[seat]
         self.seat = self.players.index(next_player)
         self.draw_pile += self.hands.pop(player)
         self.rng.shuffle(self.draw_pile)
-        self.left.append(player)
+        if player not in self.finished:
+            self.left.append(player)
         if self.uno_pending == player:
             self.uno_pending = None
         if was_current:
@@ -317,8 +337,8 @@ class UnoGame:
             self.uno_called = False
             self.pending_draw = 0
 
-        if len(self.players) == 1:
-            return events + self._end(self.players[0])
+        if len(self.active_players) == 1:
+            return events + self._end()
         if was_current:
             self._wait_for(Phase.PLAY)
         return events
@@ -342,7 +362,8 @@ class UnoGame:
             "uno_called": self.uno_called,
             "uno_pending": self.uno_pending,
             "pending_draw": self.pending_draw,
-            "winner": self.winner,
+            "finished": list(self.finished),
+            "winner_score": self.winner_score,
             "left": list(self.left),
         }
 
@@ -356,12 +377,19 @@ class UnoGame:
         if phase == "challenge":
             # Saved before Wild Draw Four could be stacked, while waiting for an answer to one.
             phase, pending_draw = Phase.PLAY, 4
+        hands = {
+            player: [DECK[card_id] for card_id in hand]
+            for player, hand in zip(data["players"], data["hands"], strict=True)
+        }
+        finished, winner_score = list(data.get("finished", [])), data.get("winner_score", 0)
+        if data.get("winner") is not None:
+            # Saved when a game ended with its first winner and the cards left ranked the others.
+            points = {player: hand_points(hand) for player, hand in hands.items()}
+            finished = sorted(hands, key=lambda p: (p != data["winner"], points[p]))
+            winner_score = sum(points.values()) - points[data["winner"]]
         return cls(
             players=list(data["players"]),
-            hands={
-                player: [DECK[card_id] for card_id in hand]
-                for player, hand in zip(data["players"], data["hands"], strict=True)
-            },
+            hands=hands,
             draw_pile=[DECK[card_id] for card_id in data["draw_pile"]],
             discard_pile=[DECK[card_id] for card_id in data["discard_pile"]],
             color=Color(data["color"]) if data["color"] else None,
@@ -373,7 +401,8 @@ class UnoGame:
             uno_called=data["uno_called"],
             uno_pending=data["uno_pending"],
             pending_draw=pending_draw,
-            winner=data["winner"],
+            finished=finished,
+            winner_score=winner_score,
             left=list(data["left"]),
             rng=rng or SystemRandom(),
         )
@@ -393,11 +422,15 @@ class UnoGame:
         if self.phase not in phases:
             raise GameRuleError(ErrorCode.WRONG_PHASE)
 
-    def _seat_after(self, steps: int = 1) -> int:
-        return seat_after(self.seat, self.direction, len(self.players), steps)
+    def _next_seat(self) -> int:
+        """The seat of the next player who still has cards."""
+        seat = seat_after(self.seat, self.direction, len(self.players))
+        while self.players[seat] in self.finished:
+            seat = seat_after(seat, self.direction, len(self.players))
+        return seat
 
     def _advance(self) -> None:
-        self.seat = self._seat_after()
+        self.seat = self._next_seat()
 
     def _wait_for(self, phase: Phase) -> None:
         self.phase = phase
@@ -411,7 +444,9 @@ class UnoGame:
 
     def _apply_effect(self, card: Card) -> list[Event]:
         """End the turn of the player who played the card and apply it to the next one."""
-        if card.value is Value.REVERSE and len(self.players) > 2:
+        # Someone going out with this card still counts as a player.
+        players = len(self.active_players) + (self.current_player in self.finished)
+        if card.value is Value.REVERSE and players > 2:
             self.direction = -self.direction
             reversed_by = self.current_player
             self._end_turn()
@@ -452,21 +487,31 @@ class UnoGame:
         counts = Counter(card.color for card in self.hands[player])
         return max(Color, key=lambda color: counts[color])
 
+    def _go_out(self, player: int) -> list[Event]:
+        """Give a player without cards their place. The first one wins the points of the others."""
+        if not self.finished:
+            self.winner_score = sum(hand_points(hand) for hand in self.hands.values())
+        self.finished.append(player)
+        return [Event(EventType.WENT_OUT, player, {"place": len(self.finished)})]
+
     def _finish(self, last_card: Card) -> list[Event]:
-        """End the game. A final draw card still counts: its cards raise the winner's score."""
-        winner = self.current_player
+        """End the game when the second-to-last player goes out.
+
+        A final draw card still counts: with two players its cards raise the winner's score.
+        """
         penalty = {Value.DRAW_TWO: 2, Value.WILD_DRAW_FOUR: 4}.get(last_card.value, 0)
         penalty += self.pending_draw
         self.pending_draw = 0
         events: list[Event] = []
         if penalty:
-            events = self._give_cards(self.players[self._seat_after()], penalty)
-        return events + self._end(winner)
+            events = self._give_cards(self.players[self._next_seat()], penalty)
+        return events + self._go_out(self.current_player) + self._end()
 
-    def _end(self, winner: int) -> list[Event]:
-        self.winner = winner
+    def _end(self) -> list[Event]:
+        """Give the only player who still has cards the next place."""
+        self.finished += self.active_players
         self.drawn_card = None
         self.uno_called = False
         self.uno_pending = None
         self._wait_for(Phase.FINISHED)
-        return [Event(EventType.FINISHED, winner)]
+        return [Event(EventType.FINISHED, self.finished[0])]

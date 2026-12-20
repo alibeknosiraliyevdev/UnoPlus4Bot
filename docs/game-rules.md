@@ -55,13 +55,22 @@ The engine has no clock. The caller measures `TURN_SECONDS` and calls `timeout()
 
 ## Leaving
 
-A player who leaves is out of the game and their cards go back into the draw pile. The others play on,
-and the last one remaining wins. Leaving counts as a loss: the first to leave takes the last place. An
-unanswered Wild Draw Four is cancelled if the player who played it or the player it hits leaves.
+A player who leaves is out of the game and their cards go back into the draw pile. The others play on.
+Leaving counts as a loss: the first to leave takes the last place. If everyone else leaves before anyone
+has run out of cards, the last one remaining wins. A player who has already run out of cards can leave
+and keeps their place.
 
 ## End and score
 
-The first player without cards wins. If the last card is Draw Two or Wild Draw Four, the next player
-still draws. The winner scores the points left in all other hands: number cards count their number,
-Skip, Reverse and Draw Two count 20, wild cards count 50. The others are ranked by fewest points and
-share a place when equal.
+The first player without cards wins, but the game goes on: the next one takes second place, and so on,
+until only one player still has cards. That player is last. With two players the game ends at once.
+
+Players without cards are skipped and watch the rest of the game. Their last card still counts: they
+choose the color of a wild card, and the next player has to answer a draw card. If the card ends the
+game, the next player simply draws.
+
+Only the winner scores: the points in all other hands at the moment they run out of cards. Number cards
+count their number, Skip, Reverse and Draw Two count 20, wild cards count 50.
+
+A game that everyone has abandoned is stopped without results, unless somebody has already won it. Then
+the missing players are taken out one by one, and the winner keeps the win.

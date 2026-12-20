@@ -16,6 +16,7 @@ class EventType(StrEnum):
     UNO_CALLED = "uno_called"
     UNO_CAUGHT = "uno_caught"
     TIMED_OUT = "timed_out"
+    WENT_OUT = "went_out"  # played the last card; the others go on
     LEFT = "left"
     FINISHED = "finished"
 

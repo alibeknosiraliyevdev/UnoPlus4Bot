@@ -165,14 +165,15 @@ def test_draw_twos_are_cancelled_when_their_target_leaves() -> None:
     play(game, C, "r6")
 
 
-def test_a_winning_draw_two_passes_on_what_was_pending() -> None:
+def test_going_out_with_a_draw_two_passes_on_what_was_pending() -> None:
     game = make_game("rd r2", "bd", "r6 r7")
     play(game, A, "rd")
 
     play(game, B, "bd")
 
-    assert game.winner == B
-    assert counts(game) == [1, 0, 6]
+    assert (game.winner, game.current_player, game.pending_draw) == (B, C, 4)
+    game.draw(C)
+    assert (counts(game), game.current_player) == ([1, 0, 6], A)
 
 
 def test_pending_draw_twos_are_saved() -> None:
@@ -378,32 +379,95 @@ def test_uno_call_is_lost_when_drawing_instead() -> None:
 # The end
 
 
-def test_first_empty_hand_wins() -> None:
-    game = make_game("r1", "r3 w", "r6")
-    assert game.winner is None
+def test_game_goes_on_until_one_player_has_cards() -> None:
+    game = make_game("r1", "r3 r4", "r6 w")
+
+    assert play(game, A, "r1") == [EventType.PLAYED, EventType.WENT_OUT]
+    assert (game.winner, game.phase, game.current_player) == (A, Phase.PLAY, B)
+    assert game.view_for(A).finished == [A]
     with pytest.raises(ValueError, match="not finished"):
         game.results()
 
-    assert play(game, A, "r1") == [EventType.PLAYED, EventType.FINISHED]
+    play(game, B, "r3")
+    play(game, C, "r6")
+    # The turn skips the player who is out.
+    assert game.current_player == B
+    refuses(game, ErrorCode.NOT_YOUR_TURN, "draw", A)
+    refuses(game, ErrorCode.NOBODY_TO_CATCH, "catch_uno", A)
+    assert play(game, B, "r4") == [EventType.PLAYED, EventType.WENT_OUT, EventType.FINISHED]
 
-    assert game.winner == A
+    # The winner scores what the others held at the time: 3 + 4 + 6 + 50.
     assert [(r.player, r.placement, r.score) for r in game.results()] == [
-        (A, 1, 59),
-        (C, 2, 0),
-        (B, 3, 0),
+        (A, 1, 63),
+        (B, 2, 0),
+        (C, 3, 0),
     ]
-    refuses(game, ErrorCode.GAME_FINISHED, "draw", B)
+    refuses(game, ErrorCode.GAME_FINISHED, "draw", C)
     refuses(game, ErrorCode.GAME_FINISHED, "timeout")
 
 
 @pytest.mark.parametrize(("last", "drawn"), [("rd", 2), ("w4", 4), ("w", 0), ("rs", 0)])
 def test_final_draw_card_still_counts(last: str, drawn: int) -> None:
-    game = make_game(last, "b3 b4", "r6")
+    game = make_game(last, "b3 b4")
 
     play(game, A, last)
 
-    assert game.winner == A
-    assert counts(game) == [0, 2 + drawn, 1]
+    assert (game.winner, game.phase) == (A, Phase.FINISHED)
+    assert counts(game) == [0, 2 + drawn]
+
+
+@pytest.mark.parametrize(("last", "pending"), [("w", 0), ("w4", 4)])
+def test_going_out_with_a_wild_card_still_chooses_the_color(last: str, pending: int) -> None:
+    game = make_game(last, "b3 b4", "r6 r7")
+    play(game, A, last)
+    assert (game.current_player, game.phase) == (A, Phase.CHOOSE_COLOR)
+
+    game.choose_color(A, Color.BLUE)
+
+    assert (game.current_player, game.color, game.pending_draw) == (B, Color.BLUE, pending)
+
+
+@pytest.mark.parametrize("last", ["rs", "rr"])
+def test_going_out_with_skip_or_reverse(last: str) -> None:
+    game = make_game(last, "r3 r4", "r6 r7")
+
+    play(game, A, last)
+
+    assert game.current_player == C
+    assert game.direction == (-1 if last == "rr" else 1)
+
+
+def test_two_remaining_players_use_reverse_as_skip() -> None:
+    game = make_game("r1", "rr r4 r5", "r6 r7")
+    play(game, A, "r1")
+
+    assert play(game, B, "rr") == [EventType.PLAYED, EventType.SKIPPED]
+
+    assert game.current_player == B
+
+
+def test_leaving_after_going_out_keeps_the_place() -> None:
+    game = make_game("r1", "r3 r4", "r6 r7")
+    play(game, A, "r1")
+
+    game.remove_player(A)
+    assert (game.players, game.phase, game.current_player) == ([B, C], Phase.PLAY, B)
+    game.remove_player(B)
+
+    assert [(r.player, r.placement, r.score) for r in game.results()] == [
+        (A, 1, 20),
+        (C, 2, 0),
+        (B, 3, 0),
+    ]
+
+
+def test_leaving_while_choosing_the_color_of_the_last_card() -> None:
+    game = make_game("w4", "r3 r4", "r6 r7")
+    play(game, A, "w4")
+
+    game.remove_player(A)
+
+    assert (game.winner, game.current_player, game.pending_draw) == (A, B, 4)
 
 
 # Timeouts

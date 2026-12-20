@@ -201,7 +201,7 @@ test("going back from quick play gives up the seat", async () => {
 
 test("after a quick game the player can look for another one", async () => {
   const playing = quickRoom({ status: "playing", active_game_id: "game" });
-  const results = [{ user_id: 1, placement: 1, score: 5 }];
+  const results = [{ user_id: 1, name: "Ali", placement: 1, score: 5 }];
   fakeServer({
     "POST /rooms/quick": [playing, quickRoom()],
     "WATCH /games/game": makeGame({ phase: "finished", results, seconds_left: null }),
@@ -247,9 +247,44 @@ test("a wild card asks for a color first", async () => {
   expect(actions(requests)[0].body).toMatchObject({ card_id: WILD.id, color: "green" });
 });
 
-test("a wild card as the last card needs no color", async () => {
+test("a wild card as the last card needs a color while others play on", async () => {
   const requests = await openGame(
     { hand: [WILD], playable_card_ids: [WILD.id] },
+    { "POST /games/game/play": makeGame() },
+  );
+
+  fireEvent.click(button("Rang tanlash"));
+  fireEvent.click(button("Yashil"));
+
+  await waitFor(() => expect(actions(requests)[0]?.body).toMatchObject({ color: "green" }));
+});
+
+test("a player without cards sees their place and watches the others", async () => {
+  const [ali, vali, gani] = makeGame().players;
+  await openGame({
+    players: [{ ...ali!, card_count: 0, place: 2 }, { ...vali!, card_count: 0, place: 1 }, gani!],
+    hand: [],
+    playable_card_ids: [],
+    current_player_id: 3,
+    uno_pending_player_id: 3,
+  });
+
+  expect(screen.getByText("Siz 2-o'rindasiz! Navbat: Gani")).toBeTruthy();
+  expect(screen.getByRole("img", { name: "1-o'rin" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "2 ta karta" })).toBeTruthy();
+  noButton(/Tutish/);
+  noButton("Karta olish");
+
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+  fireEvent.click(button("Chiqish"));
+  await waitFor(() =>
+    expect(confirm).toHaveBeenCalledWith("O'yindan chiqasizmi? 2-o'rin sizda qoladi."),
+  );
+});
+
+test("a wild card that ends the game needs no color", async () => {
+  const requests = await openGame(
+    { players: makeGame().players.slice(0, 2), hand: [WILD], playable_card_ids: [WILD.id] },
     { "POST /games/game/play": makeGame() },
   );
 
@@ -507,9 +542,9 @@ test("leaving asks first", async () => {
 });
 
 const RESULTS = [
-  { user_id: 2, placement: 1, score: 45 },
-  { user_id: 1, placement: 2, score: 0 },
-  { user_id: 9, placement: 3, score: 0 },
+  { user_id: 2, name: "Vali", placement: 1, score: 45 },
+  { user_id: 1, name: "Ali", placement: 2, score: 0 },
+  { user_id: 9, name: "Sobir", placement: 3, score: 0 },
 ];
 
 const FINISHED = { phase: "finished", results: RESULTS, seconds_left: null } as const;
@@ -517,7 +552,7 @@ const FINISHED = { phase: "finished", results: RESULTS, seconds_left: null } as 
 test("friends can play again in the same room", async () => {
   await openGame(FINISHED, { "WATCH /rooms/room": makeRoom() });
   const dialog = screen.getByRole("dialog", { name: "Vali yutdi" });
-  expect(within(dialog).getByText("O'yindan chiqqan o'yinchi")).toBeTruthy();
+  expect(within(dialog).getByText("Sobir")).toBeTruthy();
 
   fireEvent.click(button("Qayta o'ynash"));
 

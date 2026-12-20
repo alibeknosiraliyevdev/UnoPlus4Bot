@@ -48,7 +48,7 @@ async def test_each_player_sees_only_their_own_cards(players: list[Player]) -> N
     hands = [{card["id"] for card in state["hand"]} for state in states]
     assert not hands[0] & hands[1]
     assert not hands[1] & hands[2]
-    expected = {"id", "name", "photo_url", "card_count"}
+    expected = {"id", "name", "photo_url", "card_count", "place"}
     assert all(set(player) == expected for state in states for player in state["players"])
     assert not {"draw_pile", "hands", "was_bluff", "snapshot"} & set(states[0])
 
@@ -151,6 +151,58 @@ async def keep_two_cards(sessions: Sessions, game_id: str, player: int) -> None:
         snapshot["draw_pile"] = snapshot["draw_pile"] + hands[seat][2:]
         hands[seat] = hands[seat][:2]
         game.snapshot = snapshot | {"hands": hands}
+
+
+async def go_out(sessions: Sessions, game_id: str, player: int) -> None:
+    """Make a player the first to get rid of all cards. It must not be their turn."""
+    async with sessions.begin() as db:
+        game = await db.get_one(Game, UUID(game_id))
+        snapshot = dict(game.snapshot)
+        seat = snapshot["players"].index(player)
+        assert snapshot["seat"] != seat
+        hands = [list(hand) for hand in snapshot["hands"]]
+        draw_pile = snapshot["draw_pile"] + hands[seat]
+        hands[seat] = []
+        game.snapshot = snapshot | {
+            "hands": hands,
+            "draw_pile": draw_pile,
+            "finished": [player],
+            "winner_score": 40,
+        }
+
+
+async def test_winner_watches_and_keeps_the_win_after_leaving(
+    players: list[Player], sessions: Sessions
+) -> None:
+    game = await settle_first_card(await start_game(*players), players)
+    current, winner = by_turn(game, players)
+    last = next(p for p in players if p not in (current, winner))
+    path, room = f"/games/{game['id']}", f"/rooms/{game['room_id']}"
+    await go_out(sessions, game["id"], winner.id)
+
+    state = (await winner.get(path)).json()
+    assert (state["results"], state["hand"]) == (None, [])
+    assert {p["id"]: p["place"] for p in state["players"]} == {
+        winner.id: 1,
+        current.id: None,
+        last.id: None,
+    }
+    assert error(await winner.act(game["id"], "draw")) == (409, "not_your_turn")
+
+    await winner.post(f"{room}/leave")
+    assert (await last.get(path)).json()["results"] is None
+    await current.post(f"{room}/leave")
+
+    results = (await last.get(path)).json()["results"]
+    assert [(r["user_id"], r["placement"], r["score"]) for r in results] == [
+        (winner.id, 1, 40),
+        (last.id, 2, 0),
+        (current.id, 3, 0),
+    ]
+    # The names of players who left are still known.
+    assert all(r["name"] for r in results)
+    stats = (await winner.get("/users/me/stats")).json()
+    assert (stats["wins"], stats["losses"]) == (1, 0)
 
 
 async def test_everyone_sees_an_uno_call(players: list[Player], sessions: Sessions) -> None:

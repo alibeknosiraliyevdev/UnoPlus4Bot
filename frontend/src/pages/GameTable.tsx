@@ -19,11 +19,12 @@ import { COLOR_NAMES } from "../services/texts";
 import { useApp } from "../store/app";
 import type { Game, Room } from "../types/api";
 
-function turnText(game: Game, isMyTurn: boolean): string {
+function turnText(game: Game, isMyTurn: boolean, myPlace: number | null): string {
   if (game.phase === "finished") return "O'yin tugadi";
   if (!isMyTurn) {
     const current = game.players.find((player) => player.id === game.current_player_id);
-    return `Navbat: ${current?.name}`;
+    const turn = `Navbat: ${current?.name}`;
+    return myPlace === null ? turn : `Siz ${myPlace}-o'rindasiz! ${turn}`;
   }
   if (game.phase === "after_draw") return "Olgan kartangiz mos keldi";
   if (game.phase === "choose_color") return "Rangni tanlang";
@@ -62,8 +63,12 @@ export function GameTable() {
       // Players who go home give up their seat. With nobody to play with, the room closes.
       if (game && canReplay(useApp.getState().room)) await leaveRoom();
       go({ name: "home" });
-    } else if (await confirmAction("O'yindan chiqasizmi? Bu mag'lubiyat hisoblanadi.")) {
-      await leaveRoom();
+    } else {
+      const { me } = useApp.getState();
+      const place = game.players.find((player) => player.id === me?.id)?.place ?? null;
+      const cost =
+        place === null ? "Bu mag'lubiyat hisoblanadi." : `${place}-o'rin sizda qoladi.`;
+      if (await confirmAction(`O'yindan chiqasizmi? ${cost}`)) await leaveRoom();
     }
   }, []);
   useEffect(() => showBackButton(leave), [leave]);
@@ -79,13 +84,15 @@ export function GameTable() {
 
   if (!game || !me) return <Loading />;
 
+  const myPlace = game.players.find((player) => player.id === me.id)?.place ?? null;
   const isMyTurn = game.current_player_id === me.id && game.phase !== "finished";
   const canPlayCard = isMyTurn && (game.phase === "play" || game.phase === "after_draw");
   const canCallUno =
     game.uno_pending_player_id === me.id ||
     (canPlayCard && game.hand.length === 2 && calledUno !== game.decision);
   const forgetful = game.players.find(
-    (player) => player.id === game.uno_pending_player_id && player.id !== me.id,
+    (player) =>
+      player.id === game.uno_pending_player_id && player.id !== me.id && myPlace === null,
   );
 
   const myBubble = bubbles[me.id];
@@ -99,8 +106,10 @@ export function GameTable() {
   function playCard(cardId: number) {
     vibrate("tap");
     const isWild = game?.hand.find((card) => card.id === cardId)?.color === null;
-    // The last card ends the game, so its color does not matter.
-    if (isWild && game?.hand.length !== 1) setWildCard(cardId);
+    // The color does not matter if this card ends the game.
+    const playing = game?.players.filter((player) => player.place === null).length;
+    const endsGame = game?.hand.length === 1 && playing === 2;
+    if (isWild && !endsGame) setWildCard(cardId);
     else void act({ type: "play", card_id: cardId });
   }
 
@@ -175,7 +184,7 @@ export function GameTable() {
       <div className="relative flex min-h-28 shrink-0 flex-col items-center justify-end gap-3 px-4">
         {myBubble && <Bubble key={myBubble.id} message={myBubble} className="bottom-full" />}
         <div className="flex items-center gap-3 text-center text-lg font-semibold">
-          <p role="status">{turnText(game, isMyTurn)}</p>
+          <p role="status">{turnText(game, isMyTurn, myPlace)}</p>
           {seconds !== null && (
             <span
               role="timer"

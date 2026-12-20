@@ -37,10 +37,17 @@ export function Opponents({ game, myId, bubbles }: Props) {
               <Avatar user={player} className={`${crowded ? "size-9" : "size-12 text-lg"} ${isCurrent ? "ring-4 ring-white" : ""}`} />
               <span
                 role="img"
-                aria-label={`${player.card_count} ta karta`}
-                className="absolute -right-2 -bottom-1 grid h-7 min-w-5 place-items-center rounded-sm bg-white px-1 font-display text-sm text-ink"
+                aria-label={
+                  player.place === null ? `${player.card_count} ta karta` : `${player.place}-o'rin`
+                }
+                className={`absolute -bottom-1 grid place-items-center rounded-sm bg-white px-1 text-ink ${
+                  player.place === null
+                    ? "-right-2 h-7 min-w-5 font-display text-sm"
+                    : "left-1/2 h-5 -translate-x-1/2 text-xs font-semibold whitespace-nowrap"
+                }`}
               >
-                {player.card_count}
+                {/* Out of cards: the place they took. */}
+                {player.place === null ? player.card_count : `${player.place}-o'rin`}
               </span>
             </span>
             <span className="mt-1 w-full truncate">{player.name}</span>

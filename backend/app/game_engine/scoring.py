@@ -1,6 +1,6 @@
 """Points and final standings."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from app.game_engine.cards import Card, Value
@@ -19,7 +19,6 @@ class PlayerResult:
     player: int
     placement: int
     score: int
-    hand_points: int
 
 
 def card_points(card: Card) -> int:
@@ -31,19 +30,15 @@ def hand_points(hand: Iterable[Card]) -> int:
 
 
 def standings(
-    hands: Mapping[int, Sequence[Card]], winner: int, left: Sequence[int] = ()
+    finished: Sequence[int], winner_score: int, left: Sequence[int] = ()
 ) -> list[PlayerResult]:
-    """Rank the players. The winner scores the points left in all other hands.
+    """Rank the players in the order they got rid of their cards. Only the winner scores.
 
-    The others are ranked by fewest points left, and share a place when equal. Those who left the
-    game (listed in the order they left) come last: the first to leave gets the last place.
+    Those who left the game (listed in the order they left) come last: the first to leave gets the
+    last place.
     """
-    points = {player: hand_points(hand) for player, hand in hands.items()}
-    losers = {player: total for player, total in points.items() if player != winner}
-    results = [PlayerResult(winner, 1, sum(losers.values()), points[winner])]
-    for player, total in sorted(losers.items(), key=lambda item: item[1]):
-        place = 2 + sum(other < total for other in losers.values())
-        results.append(PlayerResult(player, place, 0, total))
-    last = len(hands) + len(left)
-    results += [PlayerResult(player, last - n, 0, 0) for n, player in enumerate(left)][::-1]
-    return results
+    order = [*finished, *reversed(left)]
+    return [
+        PlayerResult(player, place, winner_score if place == 1 else 0)
+        for place, player in enumerate(order, start=1)
+    ]

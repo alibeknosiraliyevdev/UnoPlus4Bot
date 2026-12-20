@@ -155,9 +155,9 @@ export function makeGame(changes: Partial<Game> = {}): Game {
     room_id: "room",
     phase: "play",
     players: [
-      { id: 1, name: "Ali", photo_url: null, card_count: 4 },
-      { id: 2, name: "Vali", photo_url: null, card_count: 6 },
-      { id: 3, name: "Gani", photo_url: null, card_count: 2 },
+      { id: 1, name: "Ali", photo_url: null, card_count: 4, place: null },
+      { id: 2, name: "Vali", photo_url: null, card_count: 6, place: null },
+      { id: 3, name: "Gani", photo_url: null, card_count: 2, place: null },
     ],
     hand: [RED_5, BLUE_7, GREEN_2, WILD],
     playable_card_ids: [RED_5.id, WILD.id],

@@ -132,6 +132,9 @@ async def forfeit(db: AsyncSession, room: GameRoom, user_id: int) -> None:
 async def expire_turn(db: AsyncSession, game_id: UUID) -> int | None:
     """Pass the turn if its time is up, or stop the game if everyone seems to be gone.
 
+    A game somebody has already won is not stopped: the players who are gone are taken out one by
+    one until it ends, so the winner keeps the win.
+
     If the current player has missed too many turns, change nothing and return their ID: they have
     to leave the room.
     """
@@ -139,14 +142,14 @@ async def expire_turn(db: AsyncSession, game_id: UUID) -> int | None:
     if not _is_expired(game):
         return None
     state = GameState(game, UnoGame.from_dict(game.snapshot))
-    idle_turns = MAX_IDLE_ROUNDS * len(state.engine.players)
+    idle_turns = MAX_IDLE_ROUNDS * len(state.engine.active_players)
     latest = (
         select(GameHistory.event_type)
         .where(GameHistory.game_id == game_id)
         .order_by(GameHistory.sequence.desc())
         .limit(idle_turns)
     )
-    if list(await db.scalars(latest)) == ["timeout"] * idle_turns:
+    if state.engine.winner is None and list(await db.scalars(latest)) == ["timeout"] * idle_turns:
         await _abort(db, game, room)
         return None
     player = state.engine.current_player

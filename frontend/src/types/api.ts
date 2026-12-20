@@ -35,6 +35,8 @@ export interface Room {
 
 export interface GamePlayer extends PublicUser {
   card_count: number;
+  /** Set once the player has no cards left. The others go on until one of them remains. */
+  place: number | null;
 }
 
 export interface Message {
@@ -64,7 +66,7 @@ export interface Game {
   pending_draw: number;
   /** The latest UNO call, so that every player can hear it. */
   last_uno_call: UnoCall | null;
-  results: { user_id: number; placement: number; score: number }[] | null;
+  results: { user_id: number; name: string; placement: number; score: number }[] | null;
   /** The newest ones. A new message does not change `version`. */
   messages: Message[];
 }

@@ -20,7 +20,7 @@ def test_starts_with_settings_from_the_environment(env_file: Path) -> None:
     with TestClient(create_app()) as client:
         response = client.get("/health")
 
-    assert (response.status_code, response.json()) == (200, {"status": "ok"})
+    assert (response.status_code, response.json()) == (200, {"status": "ok", "runs_bot": False})
 
 
 def test_refuses_a_short_secret(env_file: Path) -> None:
@@ -42,7 +42,7 @@ def test_serves_the_mini_app(env_file: Path, tmp_path: Path) -> None:
         assert (page.text, page.headers["Cache-Control"]) == ("the game", "no-cache")
         assert script.text == "code"
         assert "immutable" in script.headers["Cache-Control"]
-        assert client.get("/health").json() == {"status": "ok"}
+        assert client.get("/health").json() == {"status": "ok", "runs_bot": False}
         assert client.get("/api/v1/users/me").status_code == 401
         assert client.get("/api/nothing").json() == {"error": {"code": "not_found"}}
         assert client.get("/%2e%2e/.env").status_code == 404

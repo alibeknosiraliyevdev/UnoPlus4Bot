@@ -1,13 +1,14 @@
 """HTTP API: `uvicorn app.main:app`."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
 from aiogram import Bot
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -22,14 +23,18 @@ from app.realtime.changes import RoomChanges
 from app.realtime.clock import run_clock
 from app.realtime.notices import run_notices
 
+logger = logging.getLogger(__name__)
+
 
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
+    # Whether this process was told to run the bot.
+    runs_bot: bool
 
 
-async def health() -> Health:
+async def health(request: Request) -> Health:
     """Report that the process is up. Does not check the database."""
-    return Health()
+    return Health(runs_bot=request.app.state.settings.run_bot)
 
 
 @asynccontextmanager
@@ -50,6 +55,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             asyncio.create_task(run_clock(sessions)),
             asyncio.create_task(run_notices(sessions, bot)),
         ]
+        logger.info("RUN_BOT is %s", "on" if settings.run_bot else "off")
         if settings.run_bot:
             background.append(asyncio.create_task(keep_receiving_updates(bot, sessions, settings)))
         yield

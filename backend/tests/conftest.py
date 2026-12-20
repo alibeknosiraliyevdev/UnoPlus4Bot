@@ -34,7 +34,14 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 @pytest.fixture(autouse=True)
 def env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """Keep every test away from the real `.env`; return the path read instead."""
-    for name in ("BOT_TOKEN", "JWT_SECRET", "LOG_LEVEL", "POSTGRES_PASSWORD", "POSTGRES_PORT"):
+    for name in (
+        "BOT_TOKEN",
+        "ADMIN_ID",
+        "JWT_SECRET",
+        "LOG_LEVEL",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_PORT",
+    ):
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
     for settings in (Settings, ApiSettings, DatabaseSettings):

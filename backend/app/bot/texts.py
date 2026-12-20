@@ -1,16 +1,21 @@
 """Everything the bot says. Messages are plain text, so names need no escaping."""
 
 from collections.abc import Sequence
+from datetime import timedelta, timezone
 
 from app.game_engine import PlayerResult
-from app.models import User, UserStatistics
+from app.models import Complaint, User, UserStatistics
+from app.services.complaints import MAX_COMPLAINT_LENGTH
 from app.services.errors import RoomErrorCode
 from app.services.rooms import RoomInfo
+
+_UZBEK_TIME = timezone(timedelta(hours=5))
 
 COMMANDS = {
     "uno": "o'yin xonasini ochish",
     "profile": "mening natijalarim",
     "leaderboard": "eng yaxshi o'yinchilar",
+    "complaint": "adminga shikoyat yuborish",
     "help": "yordam",
 }
 _COMMAND_LIST = "\n".join(f"/{name} - {text}" for name, text in COMMANDS.items())
@@ -32,6 +37,18 @@ GAME_STARTED = "O'yin boshlandi! Omad!"
 INVITATION = "Men bilan UNO o'ynang!"
 SHARE_BUTTON = "Do'stlarni taklif qilish"
 JOIN_BUTTON = "O'yinga qo'shilish"
+
+COMPLAINT_BUTTON = "Shikoyatlar"
+CANCEL_BUTTON = "Bekor qilish"
+WRITE_COMPLAINT = "Shikoyatingizni bitta xabarda yozing. U adminga yuboriladi."
+COMPLAINT_NOT_TEXT = "Iltimos, shikoyatni matn ko'rinishida yozing."
+COMPLAINT_TOO_LONG = f"Xabar juda uzun. {MAX_COMPLAINT_LENGTH} ta belgidan oshirmay yozing."
+COMPLAINT_ACCEPTED = "Shikoyatingiz qabul qilindi. Rahmat!"
+COMPLAINT_CANCELLED = "Bekor qilindi."
+TOO_MANY_COMPLAINTS = "Siz ko'p shikoyat yubordingiz. Bir soatdan keyin qayta urinib ko'ring."
+COMPLAIN_IN_PRIVATE = "Shikoyat yuborish uchun menga shaxsiy chatda yozing."
+NO_COMPLAINTS = "Hali shikoyat yo'q."
+ADMIN_HELP = "\n\nSiz adminsiz:\n/complaints - oxirgi shikoyatlar"
 
 JOIN_ERRORS = {
     RoomErrorCode.NOT_FOUND: "Bunday xona topilmadi. Havola eskirgan bo'lishi mumkin.",
@@ -82,6 +99,17 @@ def leaderboard(rows: Sequence[tuple[User, UserStatistics]]) -> str:
         for place, (user, stats) in enumerate(rows, start=1)
     ]
     return "\n".join(["Eng yaxshi o'yinchilar", "", *lines])
+
+
+def complaint(complaint: Complaint, user: User) -> str:
+    """What the admin sees."""
+    name = " ".join(filter(None, [user.first_name, user.last_name]))
+    username = f"@{user.username}, " if user.username else ""
+    time = complaint.created_at.astimezone(_UZBEK_TIME)
+    return (
+        f"Shikoyat №{complaint.id}, {time:%d.%m.%Y %H:%M}\n"
+        f"Kimdan: {name} ({username}ID {user.telegram_id})\n\n{complaint.text}"
+    )
 
 
 def game_finished(standings: Sequence[tuple[str, PlayerResult]]) -> str:

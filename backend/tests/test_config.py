@@ -30,6 +30,16 @@ def test_reads_env_file_and_defaults_log_level(env_file: Path) -> None:
     assert settings.log_level == "INFO"
 
 
+@pytest.mark.parametrize(("value", "admin"), [("", None), ("123456789", 123456789)])
+def test_admin_is_optional(monkeypatch: pytest.MonkeyPatch, value: str, admin: int | None) -> None:
+    monkeypatch.setenv("BOT_TOKEN", FAKE_TOKEN)
+    assert Settings().admin_id is None
+
+    monkeypatch.setenv("ADMIN_ID", value)
+
+    assert Settings().admin_id == admin
+
+
 def test_token_is_required() -> None:
     with pytest.raises(ValidationError, match="bot_token"):
         Settings()

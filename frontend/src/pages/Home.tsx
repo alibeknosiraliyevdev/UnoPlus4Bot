@@ -94,6 +94,9 @@ export function Home() {
         <Button kind="plain" onClick={() => go({ name: "leaderboard" })}>
           Reyting
         </Button>
+        <Button kind="plain" className="col-span-2" onClick={() => go({ name: "complaint" })}>
+          Shikoyatlar
+        </Button>
       </nav>
     </main>
   );

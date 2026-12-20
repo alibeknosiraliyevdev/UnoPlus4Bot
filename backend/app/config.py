@@ -25,6 +25,13 @@ class Settings(BaseSettings):
 
     bot_token: SecretStr
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    # Telegram ID of the person who receives complaints.
+    admin_id: int | None = None
+
+    @field_validator("admin_id", mode="before")
+    @classmethod
+    def _allow_no_admin(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("bot_token")
     @classmethod

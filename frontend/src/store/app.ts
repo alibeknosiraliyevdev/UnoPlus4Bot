@@ -7,7 +7,7 @@ import { watch } from "../services/updates";
 import type { Game, Me, Room } from "../types/api";
 
 export type Screen =
-  | { name: "home" | "profile" | "leaderboard" }
+  | { name: "home" | "profile" | "leaderboard" | "complaint" }
   | { name: "lobby"; roomId: string }
   | { name: "game"; gameId: string };
 
@@ -35,6 +35,7 @@ interface AppState {
   leaveRoom(): Promise<void>;
   watchGame(id: string): () => void;
   act(action: api.GameAction): Promise<boolean>;
+  sendComplaint(text: string): Promise<void>;
 }
 
 const clockTime = (secondsLeft: number | null) =>
@@ -157,6 +158,14 @@ export const useApp = create<AppState>()((set, get) => {
       const { screen } = get();
       if (screen.name !== "game") return Promise.resolve(false);
       return perform(async () => showGame(await api.act(screen.gameId, action)));
+    },
+
+    async sendComplaint(text) {
+      await perform(async () => {
+        await api.complain(text);
+        get().go({ name: "home" });
+        set({ message: "Shikoyatingiz qabul qilindi. Rahmat!" });
+      });
     },
   };
 });

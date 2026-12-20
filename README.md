@@ -33,6 +33,7 @@ Then fill in `.env`:
 | Variable            | Required for   | Default | Meaning                                           |
 | ------------------- | -------------- | ------- | ------------------------------------------------- |
 | `BOT_TOKEN`         | bot            |         | Token from @BotFather                             |
+| `ADMIN_ID`          |                |         | Telegram ID of the admin, who receives complaints |
 | `LOG_LEVEL`         |                | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
 | `JWT_SECRET`        | API            |         | At least 32 random characters that sign sessions  |
 | `POSTGRES_PASSWORD` | database       |         | Any password, chosen before the first start       |
@@ -45,7 +46,12 @@ Then fill in `.env`:
 | `/uno`         | Opens your room and gives an invitation   | Opens one shared room for the group |
 | `/profile`     | Your results                              | Same                              |
 | `/leaderboard` | Top 10 players                            | Same                              |
+| `/complaint`   | Sends a complaint to the admin            | Asks to write in private          |
 | `/help`        | Commands and how to play                  | Same                              |
+| `/complaints`  | Admin only: the latest complaints         |                                   |
+
+The "Shikoyatlar" button in the chat and in the Mini App does the same as `/complaint`. The bot can
+write to the admin only after the admin has pressed Start in it.
 
 ## Database
 

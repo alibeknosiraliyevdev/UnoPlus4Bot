@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 from aiogram import Bot, Dispatcher
-from aiogram.types import Chat, InlineKeyboardMarkup, Message, Update, User
+from aiogram.types import Chat, InlineKeyboardMarkup, Message, ReplyKeyboardMarkup, Update, User
 from conftest import FakeTelegram
 from sqlalchemy import func, select, update
 
@@ -14,7 +14,7 @@ from app.models import User as DbUser
 from app.models import UserStatistics
 
 GROUP = -1001234567890
-ALI, VALI = 11, 22
+ALI, VALI, ADMIN = 11, 22, 99
 
 
 class Client:
@@ -22,10 +22,10 @@ class Client:
 
     def __init__(self, bot: Bot, telegram: FakeTelegram, sessions: Sessions) -> None:
         self.bot, self.telegram = bot, telegram
-        self.dispatcher: Dispatcher = create_dispatcher(sessions)
+        self.dispatcher: Dispatcher = create_dispatcher(sessions, ADMIN)
 
     async def send(
-        self, sender: int, text: str, *, group: bool = False, is_bot: bool = False
+        self, sender: int, text: str | None, *, group: bool = False, is_bot: bool = False
     ) -> list[tuple[object, str]]:
         """Return the (chat, text) pairs sent in response."""
         self.telegram.sent.clear()
@@ -38,6 +38,11 @@ class Client:
         )
         await self.dispatcher.feed_update(self.bot, Update(update_id=1, message=message))
         return [(sent.chat_id, sent.text) for sent in self.telegram.sent]
+
+    def menu_button(self) -> str | None:
+        """The button under the text field that the last message put there."""
+        markup = self.telegram.sent[-1].reply_markup
+        return markup.keyboard[0][0].text if isinstance(markup, ReplyKeyboardMarkup) else None
 
     def button_url(self) -> str:
         markup = self.telegram.sent[0].reply_markup

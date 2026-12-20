@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.bot import texts
-from app.bot.handlers import common, errors, rooms, statistics
+from app.bot.handlers import common, complaints, errors, rooms, statistics
 from app.bot.middleware import RegisterUser
 from app.config import DatabaseSettings, Settings
 from app.database import Sessions, create_sessions
@@ -20,10 +20,11 @@ from app.database import Sessions, create_sessions
 logger = logging.getLogger(__name__)
 
 
-def create_dispatcher(sessions: Sessions) -> Dispatcher:
-    dispatcher = Dispatcher(sessions=sessions)
+def create_dispatcher(sessions: Sessions, admin_id: int | None) -> Dispatcher:
+    dispatcher = Dispatcher(sessions=sessions, admin_id=admin_id)
+    # Complaints come first, to notice when someone stops writing one.
     # Invitations in `rooms` must be checked before the plain /start in `common`.
-    for module in (rooms, statistics, common):
+    for module in (complaints, rooms, statistics, common):
         router = module.create_router()
         router.message.middleware(RegisterUser())
         dispatcher.include_router(router)
@@ -41,7 +42,7 @@ async def run(settings: Settings, database: DatabaseSettings) -> int:
         except OSError:
             logger.error("Database is not reachable. Run: python -m scripts.dev_db start")
             return 1
-        dispatcher = create_dispatcher(create_sessions(engine))
+        dispatcher = create_dispatcher(create_sessions(engine), settings.admin_id)
         async with Bot(token=settings.bot_token.get_secret_value()) as bot:
             await bot.set_my_commands(
                 [BotCommand(command=name, description=d) for name, d in texts.COMMANDS.items()]

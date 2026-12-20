@@ -20,7 +20,7 @@ from app.realtime import changes, clock
 def make_client(sessions: Sessions, bot: Bot) -> AsyncClient:
     app = create_app()
     app.state.settings = ApiSettings(
-        bot_token=SecretStr(FAKE_TOKEN), jwt_secret=SecretStr("test-secret-" * 4)
+        bot_token=SecretStr(FAKE_TOKEN), jwt_secret=SecretStr("test-secret-" * 4), admin_id=99
     )
     app.state.sessions = sessions
     app.state.bot = bot

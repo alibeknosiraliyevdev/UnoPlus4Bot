@@ -99,6 +99,12 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
 - An action whose answer was lost is sent again with the same `action_id`, so it is applied once.
 - Screens follow the player's Telegram theme. Outside Telegram they follow the system's.
 
+### Complaints
+
+- A complaint from the bot or from `POST /complaints` is saved first and then sent to the Telegram user in
+  `ADMIN_ID`. If Telegram does not deliver it, the admin still finds it with `/complaints`.
+- A player can send five an hour, with up to 1000 characters each.
+
 ### Rooms and invitations
 
 - `/uno` reuses the user's open private room, or the group's active room, instead of piling up new ones.
@@ -162,6 +168,7 @@ erDiagram
     users ||--o{ game_players : "sits in"
     users ||--o{ game_results : gets
     users ||--o{ user_achievements : earns
+    users ||--o{ complaints : writes
     game_rooms ||--o{ room_invitations : has
     game_rooms ||--o{ game_players : seats
     game_rooms ||--o{ games : hosts
@@ -236,6 +243,12 @@ erDiagram
         uuid action_id "unique with game and user"
         text event_type
         jsonb payload
+        timestamptz created_at
+    }
+    complaints {
+        bigint id PK
+        bigint user_id FK
+        text text
         timestamptz created_at
     }
     user_achievements {

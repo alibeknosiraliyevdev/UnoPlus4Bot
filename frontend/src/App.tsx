@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { Failure, Loading, Notices } from "./components/Status";
+import { Complaint } from "./pages/Complaint";
 import { GameTable } from "./pages/GameTable";
 import { Home } from "./pages/Home";
 import { Leaderboard } from "./pages/Leaderboard";
@@ -14,6 +15,7 @@ const SCREENS = {
   game: GameTable,
   profile: Profile,
   leaderboard: Leaderboard,
+  complaint: Complaint,
 };
 
 export default function App() {

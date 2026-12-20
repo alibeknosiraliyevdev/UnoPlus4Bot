@@ -445,6 +445,26 @@ test("the results lead back to the room", async () => {
   expect(await screen.findByText("O'yinchilar: 2/10")).toBeTruthy();
 });
 
+// Complaints
+
+test("a complaint is sent to the admin", async () => {
+  const requests = fakeServer({ "POST /complaints": [failure(429, "too_many_complaints"), 204] });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Shikoyatlar" }));
+  const send = button("Yuborish") as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: " Vali aldayapti " } });
+  fireEvent.click(send);
+  // A refusal must not lose the text.
+  expect(await screen.findByText(/Bir soatdan keyin/)).toBeTruthy();
+  fireEvent.click(send);
+
+  expect(await screen.findByText("Shikoyatingiz qabul qilindi. Rahmat!")).toBeTruthy();
+  expect(button("O'yin yaratish")).toBeTruthy();
+  expect(requests.at(-2)?.body).toEqual({ text: "Vali aldayapti" });
+});
+
 // Results of past games
 
 test("the profile shows totals and past games", async () => {

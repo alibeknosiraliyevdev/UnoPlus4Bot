@@ -13,7 +13,6 @@ export default defineRailway(() => {
     replicas: 1,
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
-      RUN_BOT: "true",
       JWT_SECRET: { generator: "${{secret(64)}}", isSealed: true },
       // Entered on Railway, never in this file.
       BOT_TOKEN: preserve(),

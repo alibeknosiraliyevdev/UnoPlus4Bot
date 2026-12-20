@@ -145,7 +145,7 @@ Settings that only production uses:
 | Variable       | Meaning                                                                          |
 | -------------- | -------------------------------------------------------------------------------- |
 | `DATABASE_URL` | Address of the database. Replaces the `POSTGRES_*` values                        |
-| `RUN_BOT`      | `true`: the API process also receives the bot's messages                         |
+| `RUN_BOT`      | `true`: the API process also runs the bot. Set in `railpack.json`                |
 | `WEB_APP_URL`  | Address of the Mini App, if it is not the domain given by Railway                |
 
 Keep the number of replicas at 1, because each one would run the bot.

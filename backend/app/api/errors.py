@@ -18,6 +18,10 @@ _ROOM_STATUS = {
 }
 
 
+def room_error_status(error: RoomError) -> int:
+    return _ROOM_STATUS.get(error.code, 409)
+
+
 def _response(status: int, code: str, details: Any = None, headers: Any = None) -> JSONResponse:
     error = {"code": code} if details is None else {"code": code, "details": details}
     return JSONResponse({"error": error}, status_code=status, headers=headers)
@@ -29,7 +33,7 @@ async def _auth_error(_: Request, error: Exception) -> JSONResponse:
 
 async def _room_error(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, RoomError)
-    return _response(_ROOM_STATUS.get(error.code, 409), error.code.value)
+    return _response(room_error_status(error), error.code.value)
 
 
 async def _rule_error(_: Request, error: Exception) -> JSONResponse:

@@ -13,6 +13,8 @@ from app.models.base import Base, CreatedAt, TimestampMixin, text_enum
 class RoomMode(StrEnum):
     PRIVATE = "private"
     GROUP = "group"
+    # Strangers who pressed "quick play". Closes after one game.
+    QUICK = "quick"
 
 
 class RoomStatus(StrEnum):
@@ -38,6 +40,8 @@ class GameRoom(TimestampMixin, Base):
         text_enum(RoomStatus, "status"), server_default=RoomStatus.OPEN.value
     )
     max_players: Mapped[int] = mapped_column(SmallInteger, server_default="10")
+    # Quick rooms only: when the game starts by itself. Empty until enough players have come.
+    starts_at: Mapped[datetime | None]
 
 
 class GamePlayer(Base):
@@ -63,6 +67,8 @@ class GamePlayer(Base):
     seat: Mapped[int] = mapped_column(SmallInteger)
     joined_at: Mapped[CreatedAt]
     left_at: Mapped[datetime | None]
+    # Kept up to date only while waiting in a quick room.
+    last_seen_at: Mapped[CreatedAt]
 
 
 class RoomInvitation(Base):

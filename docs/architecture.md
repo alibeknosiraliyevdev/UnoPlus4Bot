@@ -1,13 +1,13 @@
 # Architecture
 
-Status: phase 7. Sections marked *planned* describe the target, not existing code.
+Status: phase 8. Sections marked *planned* describe the target, not existing code.
 
 ## Starting point
 
 Before phase 1 the repository held only a license, a `.gitignore` and a one-line README, so there
 was no existing functionality to preserve.
 
-## Components (planned)
+## Components
 
 ```mermaid
 flowchart LR
@@ -18,13 +18,13 @@ flowchart LR
     API --> SVC
     SVC --> ENG[Game engine<br/>pure Python]
     SVC --> PG[(PostgreSQL)]
-    SVC <--> RD[(Redis)]
+    PG -->|room changed| API
 ```
 
 - The **bot** and the **API** are separate processes that share one codebase and the same services.
 - Routes and Telegram handlers translate requests; rules and decisions live in services and the
   engine.
-- The **engine** imports nothing from FastAPI, aiogram, SQLAlchemy or Redis.
+- The **engine** imports nothing from FastAPI, aiogram, or SQLAlchemy.
 - The server decides everything. Clients send intentions and get a view of the game that contains
   their own cards and only the card counts of others.
 
@@ -35,7 +35,7 @@ a code and changes nothing. Three outputs have different audiences:
 
 - `view_for(player)`: what that player may see. Safe to send to them.
 - Events: public facts. Safe to send to everyone.
-- `to_dict()`: the full secret state, for Redis and `games.snapshot` only.
+- `to_dict()`: the full secret state, for `games.snapshot` only.
 
 ### How a game action is processed
 
@@ -49,7 +49,32 @@ a code and changes nothing. Three outputs have different audiences:
 6. Save the state, a history row and, at the end of a game, the results and statistics, in one
    transaction that commits before the response is sent.
 
-Until phase 8 nothing watches the clock: a timeout is applied when a player next asks for the game.
+### Real-time updates
+
+- The transaction that changes a room or game also sends the room's ID with PostgreSQL's `NOTIFY`, which
+  delivers it when the change is committed. Every API process listens and wakes the WebSockets of that
+  room, so it does not matter which process, or the bot, made the change.
+- `/ws/v1/rooms/{id}` and `/ws/v1/games/{id}` send the whole state as that player may see it, after each
+  change and at least every 10 seconds. A client that missed something is right again with the next
+  message, so reconnecting needs no special handling.
+- The first message from the client is `{"token": ...}`. A token in the address would end up in logs.
+  After that the client only listens: actions stay in the REST API, where they have errors and
+  `action_id`.
+- A refusal closes the connection with 4000 plus the HTTP status, and the error code as the reason.
+- `version` in a game grows with each change, so the app can ignore a state that arrives late.
+
+Each API process also runs a clock that looks once a second for turns whose time is up, quick games that
+are due and people who stopped waiting for one. Each change locks the room and checks again, so several
+clocks do no harm. If nobody acts for two whole rounds, the game is stopped without results. Otherwise an
+abandoned game would go on forever.
+
+### Quick play
+
+- `POST /rooms/quick` seats the player in the oldest quick room that is still waiting, or opens one. The
+  game starts 15 seconds after the second player comes, or at once when all 10 seats are taken.
+- Someone who is not connected for 25 seconds while waiting loses the seat, so that nobody is matched
+  with a player who is gone.
+- A quick room is for one game and then closes.
 
 ### API
 
@@ -69,8 +94,8 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   is and the time left all come with the game.
 - The table takes the color in play. Each color also has its own shape, for people who cannot tell the
   colors apart.
-- Until phase 8 the app asks for updates every 1.5 to 2 seconds. An answer that arrives after a newer
-  action is ignored.
+- The lobby and the table are kept up to date by a WebSocket. After a lost connection, or 20 seconds of
+  silence, the app connects again, at first without telling the player.
 - An action whose answer was lost is sent again with the same `action_id`, so it is applied once.
 - Screens follow the player's Telegram theme. Outside Telegram they follow the system's.
 
@@ -84,7 +109,7 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   overfill and a group cannot get two rooms.
 - Data is committed before the bot replies, so a user never gets a link to a room that was not saved.
 - The functions that announce the start and the result of a game exist, but nothing calls them until
-  games can be played (phase 8).
+  phase 9.
 
 ## Directory structure
 
@@ -110,7 +135,7 @@ backend/
     api/v1/            * routes
     schemas/           * request and response bodies
     services/          * business logic shared by the bot and the API
-    realtime/            phase 8
+    realtime/          * WebSockets and the clock
   scripts/dev_db.py    * local database without Docker
   scripts/dev_login.py * sign-in links for a normal browser
   tests/               * backend tests
@@ -164,10 +189,11 @@ erDiagram
     game_rooms {
         uuid id PK
         bigint owner_id FK
-        text mode "private or group"
+        text mode "private, group or quick"
         bigint telegram_chat_id "group rooms only"
         text status "open, playing, closed"
         smallint max_players "2 to 10"
+        timestamptz starts_at "quick rooms only"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -184,6 +210,7 @@ erDiagram
         smallint seat "0 to 9"
         timestamptz joined_at
         timestamptz left_at
+        timestamptz last_seen_at
     }
     games {
         uuid id PK
@@ -244,7 +271,7 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 | 5     | Telegram bot                                       |
 | 6     | Authentication and REST API                        |
 | 7     | Mini App frontend                                  |
-| 8     | WebSocket and Redis                                |
+| 8     | WebSocket updates and quick play                   |
 | 9     | Private and group multiplayer                      |
 | 10    | Statistics and leaderboard                         |
 | 11    | Security and integration testing                   |
@@ -260,21 +287,21 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 | A direct link can be forwarded outside its group. | Decide in phase 9 whether group rooms check membership. |
 | The bot cannot message a user who has never started it. | Treat notifications as optional and show everything in the Mini App too. |
 | Simultaneous or repeated requests could corrupt a game. | Per-game lock, action IDs and state versions. |
-| Redis data loss would end active games. | Append-only persistence and snapshots in PostgreSQL. |
+| A restart could end active games. | All state is in PostgreSQL, and the app connects again by itself. |
 | With 10 players, the draw pile can run out even after reshuffling the discard pile. | Define and test this case in the engine. |
 | Wild cards, +4 challenges and UNO calls leave a turn waiting for input. | Model the waiting state explicitly in the engine. |
 
 ## Open product questions
 
-- **Quick play** is on the planned home screen but has no rules or API: match with strangers, or
-  start a room at once? Left out of the Mini App until this is decided.
-- **Redis:** it has no official Windows build, and PostgreSQL already holds game state and locks. Phase 8
-  could use PostgreSQL's LISTEN/NOTIFY for messages between processes and drop Redis entirely.
+- **Absent players:** someone who closes the app during a game stays in it, and each of their turns takes
+  the full 30 seconds. Should they be removed after missing a few turns in a row?
 
 ## Decided
 
 - A game is one round.
 - A player who leaves is removed from the game, and the last one remaining wins.
 - A decision has 30 seconds. Then the player draws one card and loses the turn.
+- PostgreSQL replaces Redis for locks and messages between processes. Redis can be added if there are
+  ever more players than that can serve.
 - Local development does not use Docker.
 - Production runs on Railway instead of a VPS with Docker Compose and Nginx.

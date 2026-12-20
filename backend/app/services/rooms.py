@@ -2,11 +2,13 @@
 
 import secrets
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.game_engine import MIN_PLAYERS
 from app.models import GamePlayer, GameRoom, RoomInvitation, RoomMode, RoomStatus
 from app.repositories import rooms as queries
 from app.services.errors import RoomError, RoomErrorCode
@@ -15,6 +17,11 @@ from app.services.games import forfeit
 # No 0, 1, I or O, which are easily confused when someone types the code.
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 CODE_LENGTH = 8
+
+# A quick game waits this long for more players after the second one comes.
+QUICK_START_DELAY = timedelta(seconds=15)
+# Longer than the pause between two updates of an open connection, each of which marks the player.
+MAX_ABSENCE = timedelta(seconds=25)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,12 +51,30 @@ async def open_group_room(db: AsyncSession, owner_id: int, chat_id: int) -> Room
     return await _describe_or_create(db, room, new_room)
 
 
+async def quick_play(db: AsyncSession, user_id: int) -> RoomInfo:
+    """Seat the user with other waiting players. The game starts by itself."""
+    await queries.lock_quick_play(db)
+    room = await queries.find_own_quick_room(db, user_id)
+    room = room or await queries.find_waiting_quick_room(db)
+    if room is None:
+        new_room = GameRoom(owner_id=user_id, mode=RoomMode.QUICK)
+        return await _describe_or_create(db, None, new_room)
+    info = await _enter(db, room, user_id)
+    await queries.mark_seen(db, room, user_id)
+    return info
+
+
 async def join_room(db: AsyncSession, user_id: int, code: str) -> JoinedRoom:
     found = await find_room(db, code)
     # The lock makes simultaneous joins take turns, so a room cannot overfill.
     room = await queries.lock_room(db, found.id)
     if room is None:
         raise RoomError(RoomErrorCode.NOT_FOUND)
+    return await _enter(db, room, user_id)
+
+
+async def _enter(db: AsyncSession, room: GameRoom, user_id: int) -> JoinedRoom:
+    """Give the user a seat, unless they have one. The room must be locked."""
     if room.status is RoomStatus.CLOSED:
         raise RoomError(RoomErrorCode.CLOSED)
     taken = await queries.get_taken_seats(db, room)
@@ -67,7 +92,9 @@ async def join_room(db: AsyncSession, user_id: int, code: str) -> JoinedRoom:
         member.seat, member.left_at, member.joined_at = seat, None, func.now()
     else:
         db.add(GamePlayer(room_id=room.id, user_id=user_id, seat=seat))
+    _plan_start(room, len(taken) + 1)
     await db.flush()
+    await queries.announce(db, room)
     return JoinedRoom(room, invitation_code, len(taken) + 1, is_new=True)
 
 
@@ -100,7 +127,35 @@ async def leave_room(db: AsyncSession, room_id: UUID, user_id: int) -> None:
         room.status = RoomStatus.CLOSED
     elif room.owner_id == user_id:
         room.owner_id = remaining[0][1].id
+    _plan_start(room, len(remaining))
     await db.flush()
+    await queries.announce(db, room)
+
+
+async def remove_absent(db: AsyncSession, room_id: UUID, user_id: int) -> None:
+    """Free the seat of someone who closed the app while waiting in a quick room."""
+    room = await queries.lock_room(db, room_id)
+    member = await _find_member(db, room, user_id) if room else None
+    if (
+        room
+        and member
+        and room.status is RoomStatus.OPEN
+        and member.last_seen_at < datetime.now(UTC) - MAX_ABSENCE
+    ):
+        await leave_room(db, room_id, user_id)
+
+
+def _plan_start(room: GameRoom, player_count: int) -> None:
+    """Set when a quick game starts: at once if the room is full, else after a short wait."""
+    if room.mode is not RoomMode.QUICK or room.status is not RoomStatus.OPEN:
+        return
+    now = datetime.now(UTC)
+    if player_count < MIN_PLAYERS:
+        room.starts_at = None
+    elif player_count >= room.max_players:
+        room.starts_at = now
+    elif room.starts_at is None:
+        room.starts_at = now + QUICK_START_DELAY
 
 
 async def _find_member(db: AsyncSession, room: GameRoom, user_id: int) -> GamePlayer | None:

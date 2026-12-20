@@ -19,6 +19,7 @@ from app.models import (
     GameResult,
     GameRoom,
     GameStatus,
+    RoomMode,
     RoomStatus,
     UserStatistics,
 )
@@ -26,6 +27,9 @@ from app.repositories import rooms as queries
 from app.services.errors import RoomError, RoomErrorCode
 
 type Action = Callable[[UnoGame], list[Event]]
+
+# A game is stopped after nobody has acted for this many rounds.
+MAX_IDLE_ROUNDS = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,26 +43,54 @@ async def start_game(db: AsyncSession, room_id: UUID, user_id: int) -> GameState
     players = [user.id for _, user in await queries.get_members(db, room)] if room else []
     if room is None or user_id not in players:
         raise RoomError(RoomErrorCode.NOT_FOUND)
-    if room.owner_id != user_id:
+    # Quick games start by themselves.
+    if room.owner_id != user_id or room.mode is RoomMode.QUICK:
         raise RoomError(RoomErrorCode.NOT_OWNER)
     if room.status is not RoomStatus.OPEN:
         raise RoomError(RoomErrorCode.PLAYING)
     if len(players) < MIN_PLAYERS:
         raise RoomError(RoomErrorCode.NOT_ENOUGH_PLAYERS)
+    return await _deal(db, room, players, user_id)
 
+
+async def start_quick_game(db: AsyncSession, room_id: UUID) -> None:
+    """Start the game in a quick room whose waiting time is over."""
+    room = await queries.lock_room(db, room_id)
+    if (
+        room
+        and room.status is RoomStatus.OPEN
+        and room.starts_at
+        and room.starts_at <= datetime.now(UTC)
+    ):
+        players = [user.id for _, user in await queries.get_members(db, room)]
+        await _deal(db, room, players)
+
+
+async def _deal(
+    db: AsyncSession, room: GameRoom, players: Sequence[int], user_id: int | None = None
+) -> GameState:
     engine, events = UnoGame.start(players)
     game = Game(room_id=room.id, snapshot=engine.to_dict(), decision_deadline=_new_deadline())
     room.status = RoomStatus.PLAYING
+    room.starts_at = None
     db.add(game)
     await db.flush()
     _log(db, game, "start", events, user_id=user_id)
     await db.flush()
+    await queries.announce(db, room)
     return GameState(game, engine)
 
 
 async def get_game(db: AsyncSession, game_id: UUID, user_id: int) -> GameState:
     """Return the game to one of its players. If the time is up, the turn passes first."""
-    state, _ = await _lock_game(db, game_id, user_id)
+    game = await db.get(Game, game_id)
+    if game is None:
+        raise RoomError(RoomErrorCode.GAME_NOT_FOUND)
+    if _is_expired(game):
+        state, _ = await _lock_game(db, game_id)
+    else:
+        state = GameState(game, UnoGame.from_dict(game.snapshot))
+    _check_access(state, user_id)
     return state
 
 
@@ -66,7 +98,8 @@ async def act(
     db: AsyncSession, game_id: UUID, user_id: int, action_id: UUID, name: str, action: Action
 ) -> GameState:
     """Apply a player's action. Repeating an action ID returns the state without applying it."""
-    state, room = await _lock_game(db, game_id, user_id)
+    state, room = await _lock_game(db, game_id)
+    _check_access(state, user_id)
     repeated = select(GameHistory.id).where(
         GameHistory.game_id == game_id,
         GameHistory.user_id == user_id,
@@ -85,18 +118,68 @@ async def forfeit(db: AsyncSession, room: GameRoom, user_id: int) -> None:
         await _apply(db, state, room, "leave", lambda e: e.remove_player(user_id), user_id=user_id)
 
 
-async def _lock_game(db: AsyncSession, game_id: UUID, user_id: int) -> tuple[GameState, GameRoom]:
+async def expire_turn(db: AsyncSession, game_id: UUID) -> None:
+    """Pass the turn if its time is up, or stop the game if everyone seems to be gone."""
+    room, game = await _lock_rows(db, game_id)
+    if not _is_expired(game):
+        return
+    state = GameState(game, UnoGame.from_dict(game.snapshot))
+    idle_turns = MAX_IDLE_ROUNDS * len(state.engine.players)
+    latest = (
+        select(GameHistory.event_type)
+        .where(GameHistory.game_id == game_id)
+        .order_by(GameHistory.sequence.desc())
+        .limit(idle_turns)
+    )
+    if list(await db.scalars(latest)) == ["timeout"] * idle_turns:
+        await _abort(db, game, room)
+    else:
+        await _time_out(db, state, room)
+
+
+async def _abort(db: AsyncSession, game: Game, room: GameRoom) -> None:
+    """End a game without results."""
+    game.status = GameStatus.ABORTED
+    game.finished_at = datetime.now(UTC)
+    game.decision_deadline = None
+    game.snapshot_version += 1
+    _free_room(room)
+    _log(db, game, "abort", [])
+    await db.flush()
+    await queries.announce(db, room)
+
+
+def _check_access(state: GameState, user_id: int) -> None:
+    """To people who do not play in it, a game does not exist."""
+    if user_id not in state.engine.players:
+        raise RoomError(RoomErrorCode.GAME_NOT_FOUND)
+    if state.game.status is GameStatus.ABORTED:
+        raise RoomError(RoomErrorCode.GAME_ABORTED)
+
+
+def _is_expired(game: Game) -> bool:
+    return game.decision_deadline is not None and game.decision_deadline <= datetime.now(UTC)
+
+
+async def _time_out(db: AsyncSession, state: GameState, room: GameRoom) -> None:
+    await _apply(db, state, room, "timeout", lambda engine: engine.timeout())
+
+
+async def _lock_game(db: AsyncSession, game_id: UUID) -> tuple[GameState, GameRoom]:
+    """Lock the game and bring it up to date."""
+    room, game = await _lock_rows(db, game_id)
+    state = GameState(game, UnoGame.from_dict(game.snapshot))
+    if _is_expired(game):
+        await _time_out(db, state, room)
+    return state, room
+
+
+async def _lock_rows(db: AsyncSession, game_id: UUID) -> tuple[GameRoom, Game]:
     room_id = await db.scalar(select(Game.room_id).where(Game.id == game_id))
     room = await queries.lock_room(db, room_id) if room_id else None
     if room is None:
         raise RoomError(RoomErrorCode.GAME_NOT_FOUND)
-    game = await db.get_one(Game, game_id, populate_existing=True)
-    state = GameState(game, UnoGame.from_dict(game.snapshot))
-    if user_id not in state.engine.players:
-        raise RoomError(RoomErrorCode.GAME_NOT_FOUND)
-    if game.decision_deadline and game.decision_deadline <= datetime.now(UTC):
-        await _apply(db, state, room, "timeout", lambda engine: engine.timeout())
-    return state, room
+    return room, await db.get_one(Game, game_id, populate_existing=True)
 
 
 async def _apply(
@@ -122,15 +205,16 @@ async def _apply(
     if engine.phase is Phase.FINISHED:
         await _finish(db, state, room)
     await db.flush()
+    await queries.announce(db, room)
 
 
 async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
-    """Save the results. The room opens again for another game."""
+    """Save the results."""
     game = state.game
     game.status = GameStatus.FINISHED
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
-    room.status = RoomStatus.OPEN
+    _free_room(room)
     # In order of ID: two games ending at once then lock shared players in the same order.
     for result in sorted(state.engine.results(), key=lambda result: result.player):
         db.add(
@@ -150,6 +234,11 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
                 total_score=UserStatistics.total_score + result.score,
             )
         )
+
+
+def _free_room(room: GameRoom) -> None:
+    """Open the room for another game. Quick rooms are for one game only."""
+    room.status = RoomStatus.CLOSED if room.mode is RoomMode.QUICK else RoomStatus.OPEN
 
 
 def _new_deadline() -> datetime:

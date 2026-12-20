@@ -51,6 +51,7 @@ class GameOut(BaseModel):
     """The game as one player sees it. Other players' cards are only counted."""
 
     id: UUID
+    version: int = Field(description="Grows with each change; ignore older states")
     room_id: UUID
     phase: Phase
     players: list[GamePlayerOut] = Field(description="In seating order")
@@ -61,7 +62,7 @@ class GameOut(BaseModel):
     draw_pile_count: int
     current_player_id: int
     direction: int = Field(description="1 in seating order, -1 against it")
-    decision: int = Field(description="Grows with each new decision; ignore older states")
+    decision: int = Field(description="Grows with each new decision")
     seconds_left: float | None
     uno_pending_player_id: int | None = Field(description="Has not called UNO and can be caught")
     results: list[ResultOut] | None = Field(description="Set once the game is over")

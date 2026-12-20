@@ -9,7 +9,7 @@ from app.api.v1.games import describe_game
 from app.bot.services.links import invitation_link
 from app.models import GameRoom, User
 from app.repositories import rooms as queries
-from app.schemas.games import GameOut
+from app.schemas.games import GameOut, seconds_until
 from app.schemas.rooms import JoinRoom, Room, RoomPlayer, RoomPreview
 from app.schemas.users import PublicUser
 from app.services import rooms
@@ -35,6 +35,7 @@ async def describe_room(db: AsyncSession, bot: Bot, room: GameRoom) -> Room:
             for member, user in await queries.get_members(db, room)
         ],
         active_game_id=game.id if game else None,
+        starts_in=seconds_until(room.starts_at),
     )
 
 
@@ -45,6 +46,16 @@ async def open_room(user: CurrentUser, db: Db, bot: TelegramBot) -> Room:
     Group rooms are created with /uno in the group.
     """
     info = await rooms.open_private_room(db, user.id)
+    return await describe_room(db, bot, info.room)
+
+
+@router.post("/quick")
+async def quick_play(user: CurrentUser, db: Db, bot: TelegramBot) -> Room:
+    """Join other people who want to play now. The game starts 15 seconds after two have come.
+
+    Stay connected to the room's WebSocket while waiting, or the seat is given up.
+    """
+    info = await rooms.quick_play(db, user.id)
     return await describe_room(db, bot, info.room)
 
 

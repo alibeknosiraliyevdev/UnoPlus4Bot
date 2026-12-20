@@ -2,8 +2,8 @@
 
 A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
 
-**Status:** phase 7 of 12. Complete games can be played in the Mini App. It is not online yet, so for
-now it opens only in a browser on the developer's computer.
+**Status:** phase 8 of 12. Friends or strangers can play complete games in the Mini App and see each
+move at once. It is not online yet, so for now it opens only in a browser on the developer's computer.
 
 | Part       | Technology                            |
 | ---------- | ------------------------------------- |

@@ -1,19 +1,27 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { Page } from "../components/Page";
 import { Loading } from "../components/Status";
-import { usePolling } from "../hooks/usePolling";
+import { useSecondsLeft } from "../hooks/useSecondsLeft";
 import { shareLink } from "../services/telegram";
 import { useApp } from "../store/app";
 
 const MIN_PLAYERS = 2;
 
 export function Lobby() {
-  const { room, me, busy, go, refreshRoom, startGame, leaveRoom, showMessage } = useApp();
-  usePolling(refreshRoom, 2000);
-  const back = useCallback(() => go({ name: "home" }), [go]);
+  const { screen, room, me, busy, deadline, go, watchRoom, startGame, leaveRoom, showMessage } =
+    useApp();
+  const roomId = screen.name === "lobby" ? screen.roomId : null;
+  useEffect(() => (roomId ? watchRoom(roomId) : undefined), [roomId, watchRoom]);
+  const seconds = useSecondsLeft(deadline);
+  const isQuick = room?.mode === "quick";
+  // Nobody can be matched with a player who is not waiting any more.
+  const back = useCallback(
+    () => (isQuick ? void leaveRoom() : go({ name: "home" })),
+    [isQuick, leaveRoom, go],
+  );
   if (!room) return <Loading />;
 
   const ready = room.players.length >= MIN_PLAYERS;
@@ -29,19 +37,27 @@ export function Lobby() {
   }
 
   return (
-    <Page title="Xona" onBack={back}>
-      <section className="flex items-center justify-between gap-3 rounded-xl bg-panel p-4">
-        <div>
-          <h2 className="text-sm text-muted">Xona kodi</h2>
-          <p className="font-display text-2xl tracking-wide select-text">{room.code}</p>
-        </div>
-        <button type="button" onClick={() => copyCode(room.code)} className="min-h-11 px-2 font-semibold">
-          Nusxalash
-        </button>
-      </section>
-      <Button kind="plain" onClick={() => shareLink(room.invitation_link, "Men bilan UNO o'ynang!")}>
-        Do'stlarni taklif qilish
-      </Button>
+    <Page title={isQuick ? "Tezkor o'yin" : "Xona"} onBack={back}>
+      {isQuick ? (
+        <p role="status" className="rounded-xl bg-panel p-4 text-center text-lg font-semibold">
+          {seconds === null ? "Raqib kutilmoqda…" : `O'yin ${seconds} soniyadan keyin boshlanadi`}
+        </p>
+      ) : (
+        <>
+          <section className="flex items-center justify-between gap-3 rounded-xl bg-panel p-4">
+            <div>
+              <h2 className="text-sm text-muted">Xona kodi</h2>
+              <p className="font-display text-2xl tracking-wide select-text">{room.code}</p>
+            </div>
+            <button type="button" onClick={() => copyCode(room.code)} className="min-h-11 px-2 font-semibold">
+              Nusxalash
+            </button>
+          </section>
+          <Button kind="plain" onClick={() => shareLink(room.invitation_link, "Men bilan UNO o'ynang!")}>
+            Do'stlarni taklif qilish
+          </Button>
+        </>
+      )}
 
       <section className="grow">
         <h2 className="mb-3 font-semibold">
@@ -52,7 +68,7 @@ export function Lobby() {
             <li key={player.id} className="flex min-w-0 flex-col items-center gap-1 text-center text-sm">
               <Avatar user={player} className="size-12 text-lg" />
               <span className="w-full truncate">{player.name}</span>
-              {player.id === room.owner_id && <span className="text-muted">Egasi</span>}
+              {!isQuick && player.id === room.owner_id && <span className="text-muted">Egasi</span>}
             </li>
           ))}
           {Array.from({ length: freeSeats }, (_, index) => (
@@ -64,11 +80,12 @@ export function Lobby() {
       </section>
 
       <div className="flex flex-col gap-2">
-        {room.owner_id === me?.id ? (
+        {!isQuick && room.owner_id === me?.id && (
           <Button disabled={busy || !ready} onClick={startGame}>
             {ready ? "O'yinni boshlash" : "Yana bir o'yinchi kerak"}
           </Button>
-        ) : (
+        )}
+        {!isQuick && room.owner_id !== me?.id && (
           <p className="py-3 text-center text-muted">Xona egasi o'yinni boshlashini kuting.</p>
         )}
         <button type="button" disabled={busy} onClick={leaveRoom} className="min-h-12 font-semibold text-muted">

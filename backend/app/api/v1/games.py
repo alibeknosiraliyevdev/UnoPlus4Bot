@@ -30,6 +30,7 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
     finished = state.engine.winner is not None
     return GameOut(
         id=state.game.id,
+        version=state.game.snapshot_version,
         room_id=state.game.room_id,
         phase=view.phase,
         players=[

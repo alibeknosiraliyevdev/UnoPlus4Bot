@@ -15,6 +15,7 @@ export class ApiError extends Error {
 export class ConnectionError extends Error {}
 
 let token: string | null = null;
+export const getToken = () => token;
 
 async function send(method: string, path: string, body?: object): Promise<Response> {
   const headers: Record<string, string> = {};
@@ -79,10 +80,11 @@ export async function act(gameId: string, { type, ...fields }: GameAction): Prom
   }
 }
 
-export const getGame = (id: string) => request<Game>("GET", `/games/${id}`);
 export const getRooms = () => request<Room[]>("GET", "/rooms");
 export const getRoom = (id: string) => request<Room>("GET", `/rooms/${id}`);
 export const openRoom = () => request<Room>("POST", "/rooms");
+/** Wait with strangers for a game that starts by itself. */
+export const quickPlay = () => request<Room>("POST", "/rooms/quick");
 export const leaveRoom = (id: string) => request<void>("POST", `/rooms/${id}/leave`);
 export const startGame = (roomId: string) => request<Game>("POST", `/rooms/${roomId}/start`);
 export const getStatistics = () => request<Statistics>("GET", "/users/me/stats");

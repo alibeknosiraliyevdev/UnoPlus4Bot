@@ -6,6 +6,7 @@ from enum import StrEnum
 class RoomErrorCode(StrEnum):
     NOT_FOUND = "room_not_found"
     GAME_NOT_FOUND = "game_not_found"
+    GAME_ABORTED = "game_aborted"
     CLOSED = "room_closed"
     PLAYING = "room_playing"
     FULL = "room_full"

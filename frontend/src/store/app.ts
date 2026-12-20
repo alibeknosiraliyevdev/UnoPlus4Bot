@@ -3,6 +3,7 @@ import { create } from "zustand";
 import * as api from "../services/api";
 import { getInitData, getInvitationCode, vibrate } from "../services/telegram";
 import { errorText } from "../services/texts";
+import { watch } from "../services/updates";
 import type { Game, Me, Room } from "../types/api";
 
 export type Screen =
@@ -17,7 +18,7 @@ interface AppState {
   screen: Screen;
   room: Room | null;
   game: Game | null;
-  /** When the current decision runs out, on the clock of `performance.now()`. */
+  /** When the current decision runs out or a quick game starts, on the clock of `performance.now()`. */
   deadline: number | null;
   offline: boolean;
   /** Something the player asked for is in progress. */
@@ -28,14 +29,21 @@ interface AppState {
   go(screen: Screen): void;
   showMessage(message: string | null): void;
   enterRoom(open: () => Promise<Room>): Promise<void>;
-  refreshRoom(): Promise<void>;
+  /** Keep the room up to date until the returned function is called. */
+  watchRoom(id: string): () => void;
   startGame(): Promise<void>;
   leaveRoom(): Promise<void>;
-  refreshGame(): Promise<void>;
+  watchGame(id: string): () => void;
   act(action: api.GameAction): Promise<boolean>;
 }
 
+const clockTime = (secondsLeft: number | null) =>
+  secondsLeft === null ? null : performance.now() + secondsLeft * 1000;
+
 export const useApp = create<AppState>()((set, get) => {
+  /** The player asked to leave, so being refused afterwards is no surprise. */
+  let leaving = false;
+
   /** Run something the player asked for: one thing at a time, with errors shown. */
   async function perform(task: () => Promise<void>): Promise<boolean> {
     if (get().busy) return false;
@@ -53,35 +61,35 @@ export const useApp = create<AppState>()((set, get) => {
     }
   }
 
-  /** Run a background update. A lost connection is shown until an update succeeds. */
-  async function update(task: () => Promise<void>): Promise<void> {
-    try {
-      await task();
-      set({ offline: false });
-    } catch (error) {
-      if (error instanceof api.ConnectionError) {
-        set({ offline: true });
-      } else {
+  function watchState<T>(path: string, show: (state: T) => void, refusal?: string): () => void {
+    return watch<T>(path, {
+      onState(state) {
+        set({ offline: false });
+        show(state);
+      },
+      onLost: () => set({ offline: true }),
+      onRefused(error) {
         get().go({ name: "home" });
-        set({ message: errorText(error) });
-      }
-    }
+        if (!leaving) set({ message: refusal ?? errorText(error) });
+      },
+    });
   }
 
   function showRoom(room: Room): void {
     const screen: Screen = room.active_game_id
       ? { name: "game", gameId: room.active_game_id }
       : { name: "lobby", roomId: room.id };
-    set({ room, screen });
+    const deadline = room.active_game_id ? null : clockTime(room.starts_in);
+    set({ room, screen, deadline });
   }
 
   function showGame(game: Game): void {
     const { game: previous, me } = get();
+    // An answer and an update can arrive in the wrong order.
+    if (previous?.id === game.id && previous.version > game.version) return;
     const myTurn = game.current_player_id === me?.id && game.phase !== "finished";
     if (myTurn && previous?.current_player_id !== me?.id) vibrate("turn");
-    const deadline =
-      game.seconds_left === null ? null : performance.now() + game.seconds_left * 1000;
-    set({ game, deadline });
+    set({ game, deadline: clockTime(game.seconds_left) });
   }
 
   return {
@@ -112,26 +120,14 @@ export const useApp = create<AppState>()((set, get) => {
       if (code) await get().enterRoom(() => api.joinRoom(code));
     },
 
-    go: (screen) => set({ screen, room: null, game: null, deadline: null }),
+    go: (screen) => set({ screen, room: null, game: null, deadline: null, offline: false }),
     showMessage: (message) => set({ message }),
 
     async enterRoom(open) {
       await perform(async () => showRoom(await open()));
     },
 
-    async refreshRoom() {
-      const { screen, busy, room: shown } = get();
-      // With nothing shown yet, no action can be changing it.
-      if (screen.name !== "lobby" || (busy && shown)) return;
-      await update(async () => {
-        const room = await api.getRoom(screen.roomId);
-        // The player may have gone elsewhere or started something in the meantime.
-        if (get().screen === screen && !get().busy) {
-          if (room.active_game_id) showRoom(room);
-          else set({ room });
-        }
-      });
-    },
+    watchRoom: (id) => watchState(`/rooms/${id}`, showRoom, "Siz endi bu xonada emassiz."),
 
     async startGame() {
       const { room } = get();
@@ -147,21 +143,15 @@ export const useApp = create<AppState>()((set, get) => {
       const { screen, game } = get();
       const roomId = screen.name === "lobby" ? screen.roomId : game?.room_id;
       if (!roomId) return;
+      leaving = true;
       await perform(async () => {
         await api.leaveRoom(roomId);
         get().go({ name: "home" });
       });
+      leaving = false;
     },
 
-    async refreshGame() {
-      const { screen, busy, game } = get();
-      if (screen.name !== "game" || (busy && game) || game?.results) return;
-      await update(async () => {
-        const next = await api.getGame(screen.gameId);
-        // Skip this answer if an action ran since the question: it may be older than the action.
-        if (get().screen === screen && get().game === game && !get().busy) showGame(next);
-      });
-    },
+    watchGame: (id) => watchState(`/games/${id}`, showGame),
 
     act(action) {
       const { screen } = get();

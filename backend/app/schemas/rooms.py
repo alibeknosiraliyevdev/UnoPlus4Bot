@@ -35,3 +35,4 @@ class Room(BaseModel):
     invitation_link: str
     players: list[RoomPlayer]
     active_game_id: UUID | None
+    starts_in: float | None = Field(description="Seconds until a quick game starts by itself")

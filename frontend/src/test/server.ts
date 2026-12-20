@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { useApp } from "../store/app";
@@ -17,7 +18,50 @@ type Answer = object | number | "offline";
 export const USER = { id: 1, name: "Ali", photo_url: null, username: "ali" };
 export const failure = (status: number, code: string) => ({ status, error: { code } });
 
-/** Replace the API. Answers are looked up by "METHOD /path"; a list is used up one by one. */
+const sockets = new Map<string, FakeSocket>();
+
+class FakeSocket {
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: ((event: { code: number; reason: string }) => void) | null = null;
+  readonly path: string;
+  readonly answer: (path: string, body: Request["body"]) => Answer;
+
+  constructor(url: string, answer: FakeSocket["answer"]) {
+    this.path = new URL(url).pathname.replace("/ws/v1", "");
+    this.answer = answer;
+    sockets.set(this.path, this);
+    setTimeout(() => this.onopen?.());
+  }
+
+  send(data: string) {
+    const answer = this.answer(this.path, JSON.parse(data));
+    if (answer === "offline") this.onclose?.({ code: 1006, reason: "" });
+    else if (typeof answer === "object" && "error" in answer && "status" in answer) {
+      const { code } = answer.error as { code: string };
+      this.onclose?.({ code: 4000 + (answer.status as number), reason: code });
+    } else this.onmessage?.({ data: JSON.stringify(answer) });
+  }
+
+  close() {
+    if (sockets.get(this.path) === this) sockets.delete(this.path);
+  }
+}
+
+export const isWatching = (path: string) => sockets.has(path);
+
+/** Send a new state to the app, as the server does after a change. */
+export const push = (path: string, state: Room | Game) =>
+  act(() => sockets.get(path)!.onmessage!({ data: JSON.stringify(state) }));
+
+/** End the app's connection. */
+export const cut = (path: string, code = 1006, reason = "") =>
+  act(() => sockets.get(path)!.onclose!({ code, reason }));
+
+/**
+ * Replace the API. Answers are looked up by "METHOD /path", or "WATCH /path" for the first state a
+ * WebSocket sends. A list is used up one by one.
+ */
 export function fakeServer(answers: Record<string, Answer | Answer[]>): Request[] {
   const requests: Request[] = [];
   const all: Record<string, Answer | Answer[]> = {
@@ -25,6 +69,24 @@ export function fakeServer(answers: Record<string, Answer | Answer[]>): Request[
     "GET /rooms": { list: [] },
     ...answers,
   };
+  function next(key: string): Answer {
+    const found = all[key];
+    const answer = Array.isArray(found) ? (found.length > 1 ? found.shift() : found[0]) : found;
+    if (answer === undefined) throw new Error(`unexpected request: ${key}`);
+    return answer;
+  }
+  sockets.clear();
+  vi.stubGlobal(
+    "WebSocket",
+    class extends FakeSocket {
+      constructor(url: string) {
+        super(url, (path, body) => {
+          requests.push({ method: "WATCH", path, body, authorization: undefined });
+          return next(`WATCH ${path}`);
+        });
+      }
+    },
+  );
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const path = url.replace("/api/v1", "");
     const headers = init.headers as Record<string, string>;
@@ -34,9 +96,7 @@ export function fakeServer(answers: Record<string, Answer | Answer[]>): Request[
       body: init.body ? JSON.parse(String(init.body)) : undefined,
       authorization: headers.Authorization,
     });
-    const found = all[`${init.method} ${path}`];
-    const answer = Array.isArray(found) ? (found.length > 1 ? found.shift() : found[0]) : found;
-    if (answer === undefined) throw new Error(`unexpected request: ${init.method} ${path}`);
+    const answer = next(`${init.method} ${path}`);
     if (answer === "offline") throw new TypeError("network");
     if (typeof answer === "number") return new Response(null, { status: answer });
     if ("error" in answer && "status" in answer) {
@@ -78,6 +138,7 @@ export function makeRoom(changes: Partial<Room> = {}): Room {
       { id: 2, name: "Vali", photo_url: null, seat: 1 },
     ],
     active_game_id: null,
+    starts_in: null,
     ...changes,
   };
 }
@@ -90,6 +151,7 @@ export const WILD: Card = { id: 100, value: "wild", color: null };
 export function makeGame(changes: Partial<Game> = {}): Game {
   return {
     id: "game",
+    version: 1,
     room_id: "room",
     phase: "play",
     players: [

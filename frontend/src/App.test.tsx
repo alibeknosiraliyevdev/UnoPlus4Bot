@@ -3,8 +3,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import App from "./App";
 import {
-  BLUE_7, failure, fakeServer, GREEN_2, makeGame, makeRoom, openInTelegram, openOutsideTelegram,
-  RED_5, type Request, WILD,
+  BLUE_7, cut, failure, fakeServer, GREEN_2, isWatching, makeGame, makeRoom, openInTelegram,
+  openOutsideTelegram, push, RED_5, type Request, WILD,
 } from "./test/server";
 import type { Game } from "./types/api";
 
@@ -21,7 +21,7 @@ async function openGame(game: Partial<Game>, answers: Parameters<typeof fakeServ
   const requests = fakeServer({
     "GET /rooms": { list: [makeRoom({ status: "playing", active_game_id: "game" })] },
     "GET /rooms/room": makeRoom({ status: "playing", active_game_id: "game" }),
-    "GET /games/game": makeGame(game),
+    "WATCH /games/game": makeGame(game),
     ...answers,
   });
   render(<App />);
@@ -64,7 +64,7 @@ test("an invitation link leads straight to the room", async () => {
   const requests = fakeServer({
     "GET /rooms/by-code/ABCD2345": { id: "room" },
     "POST /rooms/room/join": makeRoom(),
-    "GET /rooms/room": makeRoom(),
+    "WATCH /rooms/room": makeRoom(),
   });
   render(<App />);
 
@@ -88,9 +88,9 @@ test("a wrong code is explained and the player stays on the first screen", async
 test("the owner starts the game", async () => {
   fakeServer({
     "POST /rooms": makeRoom(),
-    "GET /rooms/room": makeRoom(),
+    "WATCH /rooms/room": makeRoom(),
     "POST /rooms/room/start": makeGame(),
-    "GET /games/game": makeGame(),
+    "WATCH /games/game": makeGame(),
   });
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: "O'yin yaratish" }));
@@ -103,14 +103,88 @@ test("the owner starts the game", async () => {
 
 test("a lonely owner cannot start, and a guest has no start button", async () => {
   const alone = makeRoom({ players: makeRoom().players.slice(0, 1) });
-  fakeServer({ "POST /rooms": alone, "GET /rooms/room": makeRoom({ owner_id: 2 }) });
+  fakeServer({ "POST /rooms": alone, "WATCH /rooms/room": alone });
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: "O'yin yaratish" }));
 
   const start = await screen.findByRole("button", { name: "Yana bir o'yinchi kerak" });
   expect((start as HTMLButtonElement).disabled).toBe(true);
 
-  expect(await screen.findByText(/boshlashini kuting/, {}, { timeout: 3000 })).toBeTruthy();
+  push("/rooms/room", makeRoom({ owner_id: 2 }));
+  expect(screen.getByText(/boshlashini kuting/)).toBeTruthy();
+});
+
+test("the lobby shows who comes, and follows the owner into the game", async () => {
+  fakeServer({
+    "POST /rooms": makeRoom(),
+    "WATCH /rooms/room": makeRoom(),
+    "WATCH /games/game": makeGame(),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "O'yin yaratish" }));
+  await waitFor(() => expect(isWatching("/rooms/room")).toBe(true));
+
+  const gani = { id: 3, name: "Gani", photo_url: null, seat: 2 };
+  push("/rooms/room", makeRoom({ players: [...makeRoom().players, gani] }));
+  expect(screen.getByText("O'yinchilar: 3/10")).toBeTruthy();
+
+  push("/rooms/room", makeRoom({ status: "playing", active_game_id: "game" }));
+  expect(await screen.findByText("Navbat sizda")).toBeTruthy();
+  expect(isWatching("/rooms/room")).toBe(false);
+});
+
+// Quick play
+
+const quickRoom = (changes = {}) => makeRoom({ mode: "quick", ...changes });
+
+test("quick play waits, counts down and starts by itself", async () => {
+  const alone = quickRoom({ players: makeRoom().players.slice(0, 1) });
+  fakeServer({
+    "POST /rooms/quick": alone,
+    "WATCH /rooms/room": alone,
+    "WATCH /games/game": makeGame(),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Tezkor o'yin" }));
+
+  expect(await screen.findByText("Raqib kutilmoqda…")).toBeTruthy();
+  noButton(/boshlash|o'yinchi kerak|taklif/);
+  await waitFor(() => expect(isWatching("/rooms/room")).toBe(true));
+  push("/rooms/room", quickRoom({ starts_in: 15 }));
+  expect(await screen.findByText("O'yin 15 soniyadan keyin boshlanadi")).toBeTruthy();
+
+  push("/rooms/room", quickRoom({ status: "playing", active_game_id: "game" }));
+  expect(await screen.findByText("Navbat sizda")).toBeTruthy();
+});
+
+test("going back from quick play gives up the seat", async () => {
+  const requests = fakeServer({
+    "POST /rooms/quick": quickRoom(),
+    "WATCH /rooms/room": quickRoom(),
+    "POST /rooms/room/leave": 204,
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Tezkor o'yin" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Orqaga" }));
+
+  expect(await screen.findByRole("button", { name: "O'yin yaratish" })).toBeTruthy();
+  expect(requests.some((r) => r.path === "/rooms/room/leave")).toBe(true);
+});
+
+test("after a quick game the player can look for another one", async () => {
+  const playing = quickRoom({ status: "playing", active_game_id: "game" });
+  const results = [{ user_id: 1, placement: 1, score: 5 }];
+  fakeServer({
+    "POST /rooms/quick": [playing, quickRoom()],
+    "WATCH /games/game": makeGame({ phase: "finished", results, seconds_left: null }),
+    "WATCH /rooms/room": quickRoom(),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Tezkor o'yin" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Yana o'ynash" }));
+
+  expect(await screen.findByText("Raqib kutilmoqda…")).toBeTruthy();
 });
 
 // Playing
@@ -249,11 +323,83 @@ test("a lost answer is asked for again with the same action ID", async () => {
 });
 
 test("a lost connection is shown until it returns", async () => {
-  await openGame({}, { "GET /games/game": [makeGame(), "offline", 502, makeGame()] });
+  const back = makeGame({ current_player_id: 2 });
+  await openGame({}, { "WATCH /games/game": [makeGame(), "offline", back] });
 
-  expect(await screen.findByText(/Aloqa uzildi/, {}, { timeout: 3000 })).toBeTruthy();
-  await waitFor(() => expect(screen.queryByText(/Aloqa uzildi/)).toBeNull(), { timeout: 4000 });
-}, 10_000);
+  cut("/games/game");
+
+  expect(await screen.findByText(/Aloqa uzildi/)).toBeTruthy();
+  expect(await screen.findByText("Navbat: Vali", {}, { timeout: 2000 })).toBeTruthy();
+  expect(screen.queryByText(/Aloqa uzildi/)).toBeNull();
+});
+
+test("a short interruption is not shown", async () => {
+  const back = makeGame({ current_player_id: 2 });
+  await openGame({}, { "WATCH /games/game": [makeGame(), back] });
+
+  cut("/games/game");
+
+  expect(screen.queryByText(/Aloqa uzildi/)).toBeNull();
+  expect(await screen.findByText("Navbat: Vali")).toBeTruthy();
+});
+
+test("reconnects at once when the internet returns", async () => {
+  const answers = [makeGame(), "offline" as const, "offline" as const, makeGame()];
+  const requests = await openGame({}, { "WATCH /games/game": answers });
+  const attempts = () => requests.filter((r) => r.method === "WATCH").length;
+  cut("/games/game");
+  await waitFor(() => expect(attempts()).toBe(3), { timeout: 2000 });
+
+  window.dispatchEvent(new Event("online"));
+
+  // The next attempt would otherwise follow after a second.
+  await waitFor(() => expect(attempts()).toBe(4), { timeout: 500 });
+});
+
+test("a silent connection is replaced", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const requests = await openGame({});
+    const attempts = () => requests.filter((r) => r.method === "WATCH").length;
+    await vi.advanceTimersByTimeAsync(15_000);
+    push("/games/game", makeGame());
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(attempts()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(attempts()).toBe(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("moves of others appear, but an outdated state is ignored", async () => {
+  await openGame({ version: 5 });
+
+  push("/games/game", makeGame({ version: 7, current_player_id: 3 }));
+  expect(screen.getByText("Navbat: Gani")).toBeTruthy();
+  push("/games/game", makeGame({ version: 6, current_player_id: 2 }));
+  expect(screen.getByText("Navbat: Gani")).toBeTruthy();
+});
+
+test("a stopped game leads home with an explanation", async () => {
+  await openGame({});
+
+  cut("/games/game", 4409, "game_aborted");
+
+  expect(await screen.findByText(/Hech kim yurmagani uchun/)).toBeTruthy();
+  expect(button("O'yin yaratish")).toBeTruthy();
+});
+
+test("the connection gets a new session when the old one has run out", async () => {
+  const requests = await openGame(
+    {},
+    { "WATCH /games/game": [failure(401, "unauthorized"), makeGame()] },
+  );
+
+  expect(requests.filter((r) => r.path === "/auth/telegram")).toHaveLength(2);
+  expect(requests.at(-1)?.body).toEqual({ token: "token" });
+});
 
 test("an expired session is renewed without the player noticing", async () => {
   const requests = await openGame(
@@ -289,7 +435,7 @@ test("the results lead back to the room", async () => {
   ];
   await openGame(
     { phase: "finished", results, seconds_left: null },
-    { "GET /rooms/room": [makeRoom({ active_game_id: "game" }), makeRoom()] },
+    { "WATCH /rooms/room": makeRoom() },
   );
   const dialog = screen.getByRole("dialog", { name: "Vali yutdi" });
   expect(within(dialog).getByText("O'yindan chiqqan o'yinchi")).toBeTruthy();

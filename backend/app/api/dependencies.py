@@ -36,6 +36,14 @@ TelegramBot = Annotated[Bot, Depends(get_bot)]
 Db = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 
+async def identify(db: AsyncSession, settings: ApiSettings, token: str) -> User:
+    """Return the user a session token belongs to."""
+    user = await db.get(User, read_session_token(token, settings.jwt_secret.get_secret_value()))
+    if user is None:
+        raise AuthError
+    return user
+
+
 async def get_current_user(
     db: Db,
     settings: AppSettings,
@@ -43,11 +51,7 @@ async def get_current_user(
 ) -> User:
     if credentials is None:
         raise AuthError
-    user_id = read_session_token(credentials.credentials, settings.jwt_secret.get_secret_value())
-    user = await db.get(User, user_id)
-    if user is None:
-        raise AuthError
-    return user
+    return await identify(db, settings, credentials.credentials)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user, scope="function")]

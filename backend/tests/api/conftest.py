@@ -1,15 +1,20 @@
+import asyncio
 from collections.abc import AsyncIterator
+from contextlib import nullcontext
 
 import pytest
+import uvicorn
 from aiogram import Bot
 from conftest import FAKE_TOKEN
 from httpx2 import ASGITransport, AsyncClient
 from pydantic import SecretStr
+from sqlalchemy import URL
 
 from api.helpers import Player, sign_in
 from app.config import ApiSettings
 from app.database import Sessions
 from app.main import create_app
+from app.realtime import changes, clock
 
 
 def make_client(sessions: Sessions, bot: Bot) -> AsyncClient:
@@ -39,3 +44,37 @@ async def concurrent_http(committed_sessions: Sessions, bot: Bot) -> AsyncIterat
 @pytest.fixture
 async def players(http: AsyncClient) -> list[Player]:
     return [await sign_in(http, number) for number in (1, 2, 3)]
+
+
+@pytest.fixture
+async def server(
+    database_url: URL, committed_sessions: Sessions, bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[AsyncClient]:
+    """A client of the whole API process, running on a real port with its background jobs."""
+    for name, value in {
+        "BOT_TOKEN": FAKE_TOKEN,
+        "JWT_SECRET": "test-secret-" * 4,
+        "POSTGRES_HOST": database_url.host,
+        "POSTGRES_PORT": database_url.port,
+        "POSTGRES_USER": database_url.username,
+        "POSTGRES_PASSWORD": database_url.password,
+        "POSTGRES_DB": database_url.database,
+    }.items():
+        monkeypatch.setenv(name, str(value))
+    monkeypatch.setattr(clock, "TICK_SECONDS", 0.05)
+    monkeypatch.setattr(changes, "CHECK_SECONDS", 1)
+    monkeypatch.setattr(changes, "RETRY_SECONDS", 0.05)
+
+    app = create_app()
+    process = uvicorn.Server(uvicorn.Config(app, port=0, log_level="error"))
+    monkeypatch.setattr(process, "capture_signals", nullcontext)
+    running = asyncio.create_task(process.serve())
+    while not process.started:
+        assert not running.done(), "the server did not start"
+        await asyncio.sleep(0.01)
+    app.state.bot = bot
+    port = process.servers[0].sockets[0].getsockname()[1]
+    async with AsyncClient(base_url=f"http://127.0.0.1:{port}") as client:
+        yield client
+    process.should_exit = True
+    await running

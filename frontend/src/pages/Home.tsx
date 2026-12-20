@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { useLoaded } from "../hooks/useLoaded";
-import { getRoom, getRooms, joinRoom, openRoom } from "../services/api";
+import { getRoom, getRooms, joinRoom, openRoom, quickPlay } from "../services/api";
 import { useApp } from "../store/app";
 import type { Room } from "../types/api";
 
@@ -15,6 +15,7 @@ const FAN = [
 
 function roomTitle(room: Room): string {
   const names = room.players.map((player) => player.name).join(", ");
+  if (room.mode === "quick") return `Tezkor o'yin: ${names}`;
   return room.mode === "group" ? `Guruh: ${names}` : names;
 }
 
@@ -36,6 +37,9 @@ export function Home() {
 
       <Button className="text-lg" disabled={busy} onClick={() => enterRoom(openRoom)}>
         O'yin yaratish
+      </Button>
+      <Button kind="plain" disabled={busy} onClick={() => enterRoom(quickPlay)}>
+        Tezkor o'yin
       </Button>
 
       <form

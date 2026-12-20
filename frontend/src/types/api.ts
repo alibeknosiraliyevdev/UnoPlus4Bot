@@ -21,7 +21,7 @@ export interface Me extends PublicUser {
 
 export interface Room {
   id: string;
-  mode: "private" | "group";
+  mode: "private" | "group" | "quick";
   status: "open" | "playing" | "closed";
   owner_id: number;
   max_players: number;
@@ -29,6 +29,8 @@ export interface Room {
   invitation_link: string;
   players: (PublicUser & { seat: number })[];
   active_game_id: string | null;
+  /** Seconds until a quick game starts by itself. */
+  starts_in: number | null;
 }
 
 export interface GamePlayer extends PublicUser {
@@ -37,6 +39,7 @@ export interface GamePlayer extends PublicUser {
 
 export interface Game {
   id: string;
+  version: number;
   room_id: string;
   phase: "play" | "after_draw" | "choose_color" | "challenge" | "finished";
   players: GamePlayer[];

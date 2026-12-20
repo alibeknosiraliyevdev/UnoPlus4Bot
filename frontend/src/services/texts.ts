@@ -30,6 +30,7 @@ const ERRORS: Record<string, string> = {
   not_enough_players: "Boshlash uchun kamida 2 o'yinchi kerak.",
   game_not_found: "Bu o'yin topilmadi.",
   game_finished: "O'yin tugagan.",
+  game_aborted: "Hech kim yurmagani uchun o'yin to'xtatildi.",
   not_your_turn: "Navbat sizda emas.",
   wrong_phase: "Hozir bunday yurib bo'lmaydi.",
   card_not_playable: "Bu karta mos kelmaydi.",

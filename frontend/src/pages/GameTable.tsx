@@ -7,8 +7,8 @@ import { ColorDialog } from "../features/game/ColorDialog";
 import { Hand } from "../features/game/Hand";
 import { Opponents } from "../features/game/Opponents";
 import { ResultsDialog } from "../features/game/ResultsDialog";
-import { usePolling } from "../hooks/usePolling";
 import { useSecondsLeft } from "../hooks/useSecondsLeft";
+import { quickPlay } from "../services/api";
 import { confirmAction, showBackButton, vibrate } from "../services/telegram";
 import { COLOR_NAMES } from "../services/texts";
 import { useApp } from "../store/app";
@@ -27,8 +27,9 @@ function turnText(game: Game, isMyTurn: boolean): string {
 }
 
 export function GameTable() {
-  const { game, me, busy, deadline, refreshGame, act, go } = useApp();
-  usePolling(refreshGame, 1500);
+  const { screen, game, room, me, busy, deadline, watchGame, act, go, enterRoom } = useApp();
+  const gameId = screen.name === "game" ? screen.gameId : null;
+  useEffect(() => (gameId ? watchGame(gameId) : undefined), [gameId, watchGame]);
   const seconds = useSecondsLeft(deadline);
   const [wildCard, setWildCard] = useState<number | null>(null);
   /** The decision in which I called UNO in advance. */
@@ -177,7 +178,14 @@ export function GameTable() {
         <ResultsDialog
           game={game}
           myId={me.id}
-          onClose={() => go({ name: "lobby", roomId: game.room_id })}
+          busy={busy}
+          onHome={() => go({ name: "home" })}
+          onPlayAgain={
+            room?.mode === "quick"
+              ? () => enterRoom(quickPlay)
+              : () => go({ name: "lobby", roomId: game.room_id })
+          }
+          isQuick={room?.mode === "quick"}
         />
       )}
     </main>

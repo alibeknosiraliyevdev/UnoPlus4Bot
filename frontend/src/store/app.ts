@@ -34,6 +34,8 @@ interface AppState {
   startGame(): Promise<void>;
   leaveRoom(): Promise<void>;
   watchGame(id: string): () => void;
+  /** After a game: follow the others into the next one, and notice when the room closes. */
+  watchReplay(roomId: string): () => void;
   act(action: api.GameAction): Promise<boolean>;
   /** Say something to the other players. Returns what went wrong, if anything. */
   sendMessage(text: string): Promise<string | null>;
@@ -161,6 +163,17 @@ export const useApp = create<AppState>()((set, get) => {
     },
 
     watchGame: (id) => watchState(`/games/${id}`, showGame),
+
+    watchReplay: (roomId) =>
+      watch<Room>(`/rooms/${roomId}`, {
+        onState: (room) => (room.active_game_id ? showRoom(room) : set({ room })),
+        // The results stay on the screen, and the connection to the game reports problems.
+        onLost: () => {},
+        onRefused: () => {
+          const { room } = get();
+          set({ room: room && { ...room, status: "closed" } });
+        },
+      }),
 
     act(action) {
       const { screen } = get();

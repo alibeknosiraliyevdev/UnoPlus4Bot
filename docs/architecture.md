@@ -124,8 +124,10 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   bots that are admins of the group.
 - In a private room the owner starts the game. In a group any seated player can, because the person who
   opened the room may be away.
-- A room is for one game and closes when it ends. It disappears from the players' lists, while the results
-  stay for the statistics.
+- Friends in a private room can play again: after a game the room stays open. Whoever goes to the home screen
+  leaves it. It closes when fewer than two players remain, or 10 minutes after the last change. A player
+  who is still reading the results is taken into the next game.
+- Group and quick rooms are for one game and close when it ends. The results stay for the statistics.
 - A room whose game has not started closes after 12 hours in which nothing happens. Otherwise the next
   day's game would begin with people who sat down the day before.
 - When a group becomes a supergroup, Telegram changes its ID, and its rooms move along.

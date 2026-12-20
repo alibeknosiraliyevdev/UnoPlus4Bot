@@ -38,7 +38,8 @@ export default function App() {
   const CurrentScreen = SCREENS[screen.name];
   return (
     <>
-      <CurrentScreen />
+      {/* A new game starts with a fresh table. */}
+      <CurrentScreen key={screen.name === "game" ? screen.gameId : screen.name} />
       <Notices />
     </>
   );

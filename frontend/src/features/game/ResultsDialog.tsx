@@ -6,13 +6,15 @@ interface Props {
   game: Game;
   myId: number;
   busy: boolean;
-  /** The room closed with the game, so another game needs a new one. */
+  /** Friends stay in their private room. Other rooms close with the game. */
   mode?: Room["mode"];
+  /** Nobody is left in the private room to play with. */
+  isClosed: boolean;
   onPlayAgain: () => void;
   onHome: () => void;
 }
 
-export function ResultsDialog({ game, myId, busy, mode, onPlayAgain, onHome }: Props) {
+export function ResultsDialog({ game, myId, busy, mode, isClosed, onPlayAgain, onHome }: Props) {
   const results = game.results ?? [];
   const winner = results[0];
   // Players who left are no longer in the list of players.
@@ -30,14 +32,17 @@ export function ResultsDialog({ game, myId, busy, mode, onPlayAgain, onHome }: P
         ))}
       </ol>
       <div className="flex flex-col gap-2">
+        {isClosed && mode !== "quick" && mode !== "group" && (
+          <p className="text-center">Boshqa o'yinchi qolmadi, xona yopildi.</p>
+        )}
         {mode === "group" ? (
           <p className="text-center">Yangi o'yin uchun guruhda /uno yuboring.</p>
         ) : (
           <Button disabled={busy} onClick={onPlayAgain}>
-            {mode === "quick" ? "Yana o'ynash" : "Yangi xona ochish"}
+            {mode === "quick" ? "Yana o'ynash" : isClosed ? "Yangi xona ochish" : "Qayta o'ynash"}
           </Button>
         )}
-        <Button kind="plain" onClick={onHome}>
+        <Button kind="plain" disabled={busy} onClick={onHome}>
           Bosh sahifa
         </Button>
       </div>

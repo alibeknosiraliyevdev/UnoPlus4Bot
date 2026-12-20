@@ -25,6 +25,8 @@ MAX_ABSENCE = timedelta(seconds=25)
 # A room whose game never starts is closed after this long without any change, so that the game does
 # not begin with people who sat down the day before.
 MAX_ROOM_IDLE = timedelta(hours=12)
+# After a game, friends have this long to begin another one.
+MAX_REPLAY_WAIT = timedelta(minutes=10)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,11 +116,10 @@ async def is_seated(db: AsyncSession, room: GameRoom, user_id: int) -> bool:
 
 async def close_idle_room(db: AsyncSession, room_id: UUID) -> None:
     room = await queries.lock_room(db, room_id)
-    if (
-        room
-        and room.status is RoomStatus.OPEN
-        and room.updated_at < datetime.now(UTC) - MAX_ROOM_IDLE
-    ):
+    if room is None or room.status is not RoomStatus.OPEN:
+        return
+    limit = MAX_REPLAY_WAIT if await queries.has_played(db, room) else MAX_ROOM_IDLE
+    if room.updated_at < datetime.now(UTC) - limit:
         room.status = RoomStatus.CLOSED
         await db.flush()
         await queries.announce(db, room)
@@ -133,7 +134,10 @@ async def get_room(db: AsyncSession, room_id: UUID, user_id: int) -> GameRoom:
 
 
 async def leave_room(db: AsyncSession, room_id: UUID, user_id: int) -> None:
-    """Leave the room and any game in it. The owner's role passes on; an empty room closes."""
+    """Leave the room and any game in it. The owner's role passes on.
+
+    An empty room closes, and so does one whose game is over if nobody is left to play with.
+    """
     room = await queries.lock_room(db, room_id)
     member = await _find_member(db, room, user_id) if room else None
     if room is None or member is None:
@@ -142,9 +146,10 @@ async def leave_room(db: AsyncSession, room_id: UUID, user_id: int) -> None:
     member.left_at = func.now()
     await db.flush()
     remaining = await queries.get_members(db, room)
-    if not remaining:
+    is_too_small = len(remaining) < MIN_PLAYERS and await queries.has_played(db, room)
+    if not remaining or is_too_small:
         room.status = RoomStatus.CLOSED
-    elif room.owner_id == user_id:
+    if remaining and room.owner_id == user_id:
         room.owner_id = remaining[0][1].id
     _plan_start(room, len(remaining))
     await db.flush()

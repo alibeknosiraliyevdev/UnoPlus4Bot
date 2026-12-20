@@ -18,6 +18,7 @@ from app.repositories import rooms as queries
 from app.services.games import start_quick_game
 from app.services.rooms import (
     MAX_ABSENCE,
+    MAX_REPLAY_WAIT,
     MAX_ROOM_IDLE,
     close_idle_room,
     end_turn,
@@ -45,7 +46,7 @@ async def tick(sessions: Sessions) -> None:
         games = await queries.find_expired_games(db, now)
         absent = await queries.find_absent_players(db, now - MAX_ABSENCE)
         due = await queries.find_due_quick_rooms(db, now)
-        idle = await queries.find_idle_rooms(db, now - MAX_ROOM_IDLE)
+        idle = await queries.find_idle_rooms(db, now - MAX_ROOM_IDLE, now - MAX_REPLAY_WAIT)
 
     jobs: list[Callable[[AsyncSession], Awaitable[None]]] = [
         *(partial(end_turn, game_id=game_id) for game_id in games),

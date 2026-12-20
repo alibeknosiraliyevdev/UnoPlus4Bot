@@ -2,8 +2,11 @@ from uuid import uuid4
 
 from conftest import FakeTelegram
 from httpx2 import AsyncClient
+from sqlalchemy import func, update
 
 from api.helpers import Player, error, open_room, sign_in, start_game
+from app.database import Sessions
+from app.models import Game, GameRoom, GameStatus, RoomStatus
 
 
 async def test_open_preview_join_and_read(players: list[Player], telegram: FakeTelegram) -> None:
@@ -99,6 +102,30 @@ async def test_leaving_during_a_game_forfeits_it(players: list[Player]) -> None:
     ]
     assert (await second.get(room)).json()["status"] == "closed"
     assert (await owner.get("/users/me/stats")).json()["losses"] == 1
+
+
+async def test_room_closes_when_nobody_is_left_to_play_again(
+    players: list[Player], sessions: Sessions
+) -> None:
+    owner, second, third = players
+    room = f"/rooms/{(await start_game(*players))['room_id']}"
+    async with sessions.begin() as db:
+        # As if the game had been played to its end.
+        await db.execute(
+            update(Game).values(
+                status=GameStatus.FINISHED, finished_at=func.now(), decision_deadline=None
+            )
+        )
+        await db.execute(update(GameRoom).values(status=RoomStatus.OPEN))
+
+    # The other two can go on, and the room has a new owner.
+    await owner.post(f"{room}/leave")
+    state = (await second.get(room)).json()
+    assert (state["status"], state["owner_id"]) == ("open", second.id)
+
+    await second.post(f"{room}/leave")
+    assert (await third.get(room)).json()["status"] == "closed"
+    assert (await third.get("/rooms")).json() == []
 
 
 async def test_my_rooms_lists_where_i_can_return(players: list[Player]) -> None:

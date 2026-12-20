@@ -38,6 +38,7 @@ INVITATION = "Men bilan UNO o'ynang!"
 SHARE_BUTTON = "Do'stlarni taklif qilish"
 JOIN_BUTTON = "O'yinga qo'shilish"
 PLAY_BUTTON = "O'yinni ochish"
+PLAY_AGAIN_BUTTON = "Qayta o'ynash"
 MENU_BUTTON = "O'ynash"
 
 COMPLAINT_BUTTON = "Shikoyatlar"
@@ -127,7 +128,7 @@ def complaint(complaint: Complaint, user: User) -> str:
     )
 
 
-def game_finished(standings: Sequence[tuple[User, GameResult]]) -> str:
+def game_finished(standings: Sequence[tuple[User, GameResult]], can_replay: bool) -> str:
     """`standings` has the winner first."""
     winner, result = standings[0]
     lines = [f"{r.placement}. {user.first_name}" for user, r in standings]
@@ -136,7 +137,6 @@ def game_finished(standings: Sequence[tuple[User, GameResult]]) -> str:
             f"O'yin tugadi! G'olib: {winner.first_name} (+{result.score} ochko)",
             "",
             *lines,
-            "",
-            NEW_GAME,
+            *([] if can_replay else ["", NEW_GAME]),
         ]
     )

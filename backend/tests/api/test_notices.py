@@ -13,7 +13,7 @@ from api.helpers import Player, error, open_room, start_game
 from api.test_clock import expire_turns, finish_waiting, quick_play
 from app.bot import texts
 from app.database import Sessions
-from app.models import GameNotice, GameRoom
+from app.models import GameNotice, GameRoom, RoomStatus
 from app.realtime.clock import tick
 from app.realtime.notices import run_notices, send_next_notice
 from app.services.games import MAX_IDLE_ROUNDS
@@ -220,3 +220,26 @@ async def test_rooms_nobody_uses_are_closed(players: list[Player], sessions: Ses
     assert await status(players[1], fresh["id"]) == "open"
     assert await status(players[2], playing["room_id"]) == "playing"
     assert (await players[0].post("/rooms")).json()["id"] != old["id"]
+
+
+async def test_played_rooms_do_not_wait_long(players: list[Player], sessions: Sessions) -> None:
+    played, waiting = await start_game(*players[:2]), await open_room(players[2])
+
+    async def pass_minutes(minutes: int) -> None:
+        async with sessions.begin() as db:
+            await db.execute(
+                update(GameRoom).values(
+                    status=RoomStatus.OPEN,
+                    updated_at=func.now() - func.make_interval(0, 0, 0, 0, 0, minutes),
+                )
+            )
+        await tick(sessions)
+
+    async def is_open(player: Player, room_id: str) -> bool:
+        return bool((await player.get(f"/rooms/{room_id}")).json()["status"] == "open")
+
+    await pass_minutes(9)
+    assert await is_open(players[0], played["room_id"])
+    await pass_minutes(11)
+    assert not await is_open(players[0], played["room_id"])
+    assert await is_open(players[2], waiting["id"])

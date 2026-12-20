@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -119,11 +119,21 @@ async def find_absent_players(db: AsyncSession, unseen_since: datetime) -> Seque
     return (await db.scalars(query)).all()
 
 
-async def find_idle_rooms(db: AsyncSession, unchanged_since: datetime) -> Sequence[UUID]:
+async def find_idle_rooms(
+    db: AsyncSession, unplayed_since: datetime, played_since: datetime
+) -> Sequence[UUID]:
+    """Open rooms unchanged since then. Rooms that had a game have a time of their own."""
+    has_played = exists().where(Game.room_id == GameRoom.id)
     query = select(GameRoom.id).where(
-        GameRoom.status == RoomStatus.OPEN, GameRoom.updated_at < unchanged_since
+        GameRoom.status == RoomStatus.OPEN,
+        (GameRoom.updated_at < unplayed_since) | (GameRoom.updated_at < played_since) & has_played,
     )
     return (await db.scalars(query)).all()
+
+
+async def has_played(db: AsyncSession, room: GameRoom) -> bool:
+    """Whether the room has had a game."""
+    return bool(await db.scalar(select(exists().where(Game.room_id == room.id))))
 
 
 async def move_group_rooms(db: AsyncSession, old_chat_id: int, new_chat_id: int) -> None:

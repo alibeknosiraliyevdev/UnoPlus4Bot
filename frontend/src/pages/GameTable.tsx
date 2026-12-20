@@ -15,7 +15,7 @@ import { openRoom, quickPlay } from "../services/api";
 import { confirmAction, showBackButton, vibrate } from "../services/telegram";
 import { COLOR_NAMES } from "../services/texts";
 import { useApp } from "../store/app";
-import type { Game } from "../types/api";
+import type { Game, Room } from "../types/api";
 
 function turnText(game: Game, isMyTurn: boolean): string {
   if (game.phase === "finished") return "O'yin tugadi";
@@ -29,8 +29,11 @@ function turnText(game: Game, isMyTurn: boolean): string {
   return game.playable_card_ids.length > 0 ? "Navbat sizda" : "Mos karta yo'q, karta oling";
 }
 
+/** Whether the room stays open after the game. */
+const canReplay = (room: Room | null) => room?.mode === "private" && room.status !== "closed";
+
 export function GameTable() {
-  const { screen, game, room, me, busy, deadline, watchGame, act, sendMessage, go, enterRoom } =
+  const { screen, game, room, me, busy, deadline, watchGame, watchReplay, act, sendMessage, go, enterRoom } =
     useApp();
   const gameId = screen.name === "game" ? screen.gameId : null;
   useEffect(() => (gameId ? watchGame(gameId) : undefined), [gameId, watchGame]);
@@ -46,12 +49,21 @@ export function GameTable() {
 
   const leave = useCallback(async () => {
     const { game, go, leaveRoom } = useApp.getState();
-    if (!game || game.results) go({ name: "home" });
-    else if (await confirmAction("O'yindan chiqasizmi? Bu mag'lubiyat hisoblanadi.")) {
+    if (!game || game.results) {
+      // Friends who go home give up their seat. With nobody to play with, the room closes.
+      if (game && canReplay(useApp.getState().room)) await leaveRoom();
+      go({ name: "home" });
+    } else if (await confirmAction("O'yindan chiqasizmi? Bu mag'lubiyat hisoblanadi.")) {
       await leaveRoom();
     }
   }, []);
   useEffect(() => showBackButton(leave), [leave]);
+
+  const replayRoomId = game?.results && room?.mode === "private" ? game.room_id : null;
+  useEffect(
+    () => (replayRoomId ? watchReplay(replayRoomId) : undefined),
+    [replayRoomId, watchReplay],
+  );
 
   const decision = game?.decision;
   useEffect(() => setWildCard(null), [decision]);
@@ -227,9 +239,14 @@ export function GameTable() {
           game={game}
           myId={me.id}
           busy={busy}
-          onHome={() => go({ name: "home" })}
-          onPlayAgain={() => enterRoom(room?.mode === "quick" ? quickPlay : openRoom)}
+          onHome={leave}
+          onPlayAgain={() =>
+            canReplay(room)
+              ? go({ name: "lobby", roomId: game.room_id })
+              : void enterRoom(room?.mode === "quick" ? quickPlay : openRoom)
+          }
           mode={room?.mode}
+          isClosed={room?.status === "closed"}
         />
       )}
     </main>

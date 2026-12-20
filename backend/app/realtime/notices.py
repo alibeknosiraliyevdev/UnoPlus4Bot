@@ -24,6 +24,7 @@ from app.models import (
     GameResult,
     GameRoom,
     GameStatus,
+    RoomStatus,
     User,
 )
 from app.repositories.rooms import get_code
@@ -78,7 +79,11 @@ async def send_next_notice(sessions: Sessions, bot: Bot) -> bool:
             # They are looking at the table.
             receivers = [user for user in players if user.id != starter]
         case GameStatus.FINISHED:
-            text = texts.game_finished(standings)
+            can_replay = room.status is not RoomStatus.CLOSED
+            text = texts.game_finished(standings, can_replay)
+            if can_replay:
+                link = await invitation_link(bot, code)
+                keyboard = link_button(texts.PLAY_AGAIN_BUTTON, link)
             receivers = [user for user, _ in standings]
         case GameStatus.ABORTED:
             text = texts.GAME_ABORTED

@@ -1,4 +1,6 @@
-"""Playing games. A room is for one game and closes when it ends.
+"""Playing games.
+
+Friends in a private room can play again. Other rooms are for one game and close when it ends.
 
 PostgreSQL holds the state of every game. Each function locks the game's room first, so actions on
 one game are applied one at a time.
@@ -182,7 +184,8 @@ async def _abort(db: AsyncSession, game: Game, room: GameRoom) -> None:
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
     game.snapshot_version += 1
-    await _close_room(db, room, game)
+    room.status = RoomStatus.CLOSED
+    await _delete_messages(db, game)
     _leave_notice(db, game, room)
     _log(db, game, "abort", [])
     await db.flush()
@@ -254,7 +257,9 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
     game.status = GameStatus.FINISHED
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
-    await _close_room(db, room, game)
+    is_private = room.mode is RoomMode.PRIVATE
+    room.status = RoomStatus.OPEN if is_private else RoomStatus.CLOSED
+    await _delete_messages(db, game)
     _leave_notice(db, game, room)
     # In order of ID: two games ending at once then lock shared players in the same order.
     for result in sorted(state.engine.results(), key=lambda result: result.player):
@@ -277,9 +282,8 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
         )
 
 
-async def _close_room(db: AsyncSession, room: GameRoom, game: Game) -> None:
-    """After the game. What the players wrote to each other is not kept."""
-    room.status = RoomStatus.CLOSED
+async def _delete_messages(db: AsyncSession, game: Game) -> None:
+    """What the players wrote to each other is not kept after the game."""
     await db.execute(delete(GameMessage).where(GameMessage.game_id == game.id))
 
 

@@ -76,7 +76,6 @@ winner.
   game starts 15 seconds after the second player comes, or at once when all 10 seats are taken.
 - Someone who is not connected for 25 seconds while waiting loses the seat, so that nobody is matched
   with a player who is gone.
-- A quick room is for one game and then closes.
 
 ### API
 
@@ -125,8 +124,10 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   bots that are admins of the group.
 - In a private room the owner starts the game. In a group any seated player can, because the person who
   opened the room may be away.
-- An open room in which nothing happens for 12 hours closes. Otherwise the next day's game would begin
-  with people who sat down the day before.
+- A room is for one game and closes when it ends. It disappears from the players' lists, while the results
+  stay for the statistics.
+- A room whose game has not started closes after 12 hours in which nothing happens. Otherwise the next
+  day's game would begin with people who sat down the day before.
 - When a group becomes a supergroup, Telegram changes its ID, and its rooms move along.
 
 ### Messages about games

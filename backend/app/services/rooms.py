@@ -22,8 +22,8 @@ CODE_LENGTH = 8
 QUICK_START_DELAY = timedelta(seconds=15)
 # Longer than the pause between two updates of an open connection, each of which marks the player.
 MAX_ABSENCE = timedelta(seconds=25)
-# An open room in which nothing happens for this long is closed, so that the next game does not
-# begin with people who sat down the day before.
+# A room whose game never starts is closed after this long without any change, so that the game does
+# not begin with people who sat down the day before.
 MAX_ROOM_IDLE = timedelta(hours=12)
 
 

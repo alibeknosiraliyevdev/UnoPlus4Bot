@@ -203,7 +203,10 @@ async def test_whole_game(http: AsyncClient, sessions: Sessions, count: int) -> 
         assert list(sequences) == list(range(len(sequences)))
 
     owner = next(iter(people.values()))
-    assert (await owner.post(f"/rooms/{game['room_id']}/start")).status_code == 200
+    # A room is for one game.
+    assert error(await owner.post(f"/rooms/{game['room_id']}/start")) == (409, "room_closed")
+    assert (await owner.get("/rooms")).json() == []
+    assert (await owner.post("/rooms")).json()["id"] != game["room_id"]
 
 
 async def test_history_pages(players: list[Player]) -> None:

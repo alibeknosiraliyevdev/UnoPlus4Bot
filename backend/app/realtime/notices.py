@@ -24,7 +24,6 @@ from app.models import (
     GameResult,
     GameRoom,
     GameStatus,
-    RoomStatus,
     User,
 )
 from app.repositories.rooms import get_code
@@ -71,19 +70,19 @@ async def send_next_notice(sessions: Sessions, bot: Bot) -> bool:
             )
         )
 
+    keyboard = None
     match game.status:
         case GameStatus.ACTIVE:
-            text, button = texts.game_started(players), texts.PLAY_BUTTON
+            text = texts.game_started(players)
+            keyboard = link_button(texts.PLAY_BUTTON, await invitation_link(bot, code))
             # They are looking at the table.
             receivers = [user for user in players if user.id != starter]
         case GameStatus.FINISHED:
-            text, button = texts.game_finished(standings), texts.PLAY_AGAIN_BUTTON
+            text = texts.game_finished(standings)
             receivers = [user for user, _ in standings]
         case GameStatus.ABORTED:
-            text, button = texts.GAME_ABORTED, texts.PLAY_AGAIN_BUTTON
+            text = texts.GAME_ABORTED
             receivers = players
-    link = await invitation_link(bot, code)
-    keyboard = None if room.status is RoomStatus.CLOSED else link_button(button, link)
     chats = [room.telegram_chat_id] if room.telegram_chat_id else [u.telegram_id for u in receivers]
     for chat_id in chats:
         await notify(bot, chat_id, text, keyboard)

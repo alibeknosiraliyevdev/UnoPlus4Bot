@@ -13,7 +13,7 @@ from app.models.base import Base, CreatedAt, TimestampMixin, text_enum
 class RoomMode(StrEnum):
     PRIVATE = "private"
     GROUP = "group"
-    # Strangers who pressed "quick play". Closes after one game.
+    # Strangers who pressed "quick play".
     QUICK = "quick"
 
 
@@ -24,6 +24,8 @@ class RoomStatus(StrEnum):
 
 
 class GameRoom(TimestampMixin, Base):
+    """Where players gather for one game."""
+
     __tablename__ = "game_rooms"
     __table_args__ = (
         CheckConstraint("max_players BETWEEN 2 AND 10", name="max_players_range"),

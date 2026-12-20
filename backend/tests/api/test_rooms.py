@@ -97,7 +97,7 @@ async def test_leaving_during_a_game_forfeits_it(players: list[Player]) -> None:
         (third.id, 2),
         (owner.id, 3),
     ]
-    assert (await second.get(room)).json()["status"] == "open"
+    assert (await second.get(room)).json()["status"] == "closed"
     assert (await owner.get("/users/me/stats")).json()["losses"] == 1
 
 

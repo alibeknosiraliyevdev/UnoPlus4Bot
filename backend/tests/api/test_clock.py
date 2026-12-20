@@ -85,7 +85,7 @@ async def test_a_game_without_players_is_stopped(
     assert (await players[0].get("/users/me/stats")).json()["games_played"] == 0
     async with sessions() as db:
         assert await db.scalar(select(func.count()).select_from(GameResult)) == 0
-    assert (await players[0].post(f"/rooms/{game['room_id']}/start")).status_code == 200
+    assert error(await players[0].post(f"/rooms/{game['room_id']}/start")) == (409, "room_closed")
 
 
 async def test_one_action_keeps_the_game_going(players: list[Player], sessions: Sessions) -> None:

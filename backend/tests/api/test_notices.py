@@ -65,8 +65,8 @@ async def test_private_game(
     messages = await collect(sessions, bot, telegram)
     assert [chat for chat, _ in messages] == [2, 1]
     assert messages[0][1].startswith("O'yin tugadi! G'olib: User2 (+")
-    assert messages[0][1].endswith("1. User2\n2. User3\n3. User1")
-    assert button(telegram)[0] == texts.PLAY_AGAIN_BUTTON
+    assert messages[0][1].endswith(f"1. User2\n2. User3\n3. User1\n\n{texts.NEW_GAME}")
+    assert telegram.sent[-1].reply_markup is None
 
 
 async def test_group_game_is_announced_in_the_group(

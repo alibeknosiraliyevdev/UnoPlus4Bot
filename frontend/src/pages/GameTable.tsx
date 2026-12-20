@@ -8,7 +8,7 @@ import { Hand } from "../features/game/Hand";
 import { Opponents } from "../features/game/Opponents";
 import { ResultsDialog } from "../features/game/ResultsDialog";
 import { useSecondsLeft } from "../hooks/useSecondsLeft";
-import { quickPlay } from "../services/api";
+import { openRoom, quickPlay } from "../services/api";
 import { confirmAction, showBackButton, vibrate } from "../services/telegram";
 import { COLOR_NAMES } from "../services/texts";
 import { useApp } from "../store/app";
@@ -186,12 +186,8 @@ export function GameTable() {
           myId={me.id}
           busy={busy}
           onHome={() => go({ name: "home" })}
-          onPlayAgain={
-            room?.mode === "quick"
-              ? () => enterRoom(quickPlay)
-              : () => go({ name: "lobby", roomId: game.room_id })
-          }
-          isQuick={room?.mode === "quick"}
+          onPlayAgain={() => enterRoom(room?.mode === "quick" ? quickPlay : openRoom)}
+          mode={room?.mode}
         />
       )}
     </main>

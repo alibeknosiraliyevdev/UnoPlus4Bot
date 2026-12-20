@@ -476,22 +476,38 @@ test("leaving asks first", async () => {
   expect(left()).toBe(1);
 });
 
-test("the results lead back to the room", async () => {
-  const results = [
-    { user_id: 2, placement: 1, score: 45 },
-    { user_id: 1, placement: 2, score: 0 },
-    { user_id: 9, placement: 3, score: 0 },
-  ];
-  await openGame(
-    { phase: "finished", results, seconds_left: null },
-    { "WATCH /rooms/room": makeRoom() },
+const RESULTS = [
+  { user_id: 2, placement: 1, score: 45 },
+  { user_id: 1, placement: 2, score: 0 },
+  { user_id: 9, placement: 3, score: 0 },
+];
+
+test("after a game the player can open a new room", async () => {
+  const requests = await openGame(
+    { phase: "finished", results: RESULTS, seconds_left: null },
+    {
+      "POST /rooms": makeRoom({ id: "new", code: "NEWCODE2" }),
+      "WATCH /rooms/new": makeRoom({ id: "new", code: "NEWCODE2" }),
+    },
   );
   const dialog = screen.getByRole("dialog", { name: "Vali yutdi" });
   expect(within(dialog).getByText("O'yindan chiqqan o'yinchi")).toBeTruthy();
 
-  fireEvent.click(button("Xonaga qaytish"));
+  fireEvent.click(button("Yangi xona ochish"));
 
-  expect(await screen.findByText("O'yinchilar: 2/10")).toBeTruthy();
+  expect(await screen.findByText("NEWCODE2")).toBeTruthy();
+  expect(requests.some((r) => r.method === "POST" && r.path === "/rooms")).toBe(true);
+});
+
+test("after a group game the next one starts in the group", async () => {
+  const playing = makeRoom({ mode: "group", status: "playing", active_game_id: "game" });
+  await openGame(
+    { phase: "finished", results: RESULTS, seconds_left: null },
+    { "GET /rooms/room": playing },
+  );
+
+  expect(screen.getByText(/guruhda \/uno yuboring/)).toBeTruthy();
+  noButton("Yangi xona ochish");
 });
 
 // Complaints

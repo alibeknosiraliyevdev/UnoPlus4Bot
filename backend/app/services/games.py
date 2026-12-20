@@ -1,4 +1,4 @@
-"""Playing games.
+"""Playing games. A room is for one game and closes when it ends.
 
 PostgreSQL holds the state of every game. Each function locks the game's room first, so actions on
 one game are applied one at a time.
@@ -51,7 +51,9 @@ async def start_game(db: AsyncSession, room_id: UUID, user_id: int) -> GameState
     # the room may be away.
     if room.mode is RoomMode.QUICK or (room.mode is RoomMode.PRIVATE and room.owner_id != user_id):
         raise RoomError(RoomErrorCode.NOT_OWNER)
-    if room.status is not RoomStatus.OPEN:
+    if room.status is RoomStatus.CLOSED:
+        raise RoomError(RoomErrorCode.CLOSED)
+    if room.status is RoomStatus.PLAYING:
         raise RoomError(RoomErrorCode.PLAYING)
     if len(players) < MIN_PLAYERS:
         raise RoomError(RoomErrorCode.NOT_ENOUGH_PLAYERS)
@@ -179,7 +181,7 @@ async def _abort(db: AsyncSession, game: Game, room: GameRoom) -> None:
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
     game.snapshot_version += 1
-    _free_room(room)
+    room.status = RoomStatus.CLOSED
     _leave_notice(db, game, room)
     _log(db, game, "abort", [])
     await db.flush()
@@ -251,7 +253,7 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
     game.status = GameStatus.FINISHED
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
-    _free_room(room)
+    room.status = RoomStatus.CLOSED
     _leave_notice(db, game, room)
     # In order of ID: two games ending at once then lock shared players in the same order.
     for result in sorted(state.engine.results(), key=lambda result: result.player):
@@ -278,11 +280,6 @@ def _leave_notice(db: AsyncSession, game: Game, room: GameRoom) -> None:
     """Have the bot write to the players. In quick games they are strangers and already present."""
     if room.mode is not RoomMode.QUICK:
         db.add(GameNotice(game_id=game.id))
-
-
-def _free_room(room: GameRoom) -> None:
-    """Open the room for another game. Quick rooms are for one game only."""
-    room.status = RoomStatus.CLOSED if room.mode is RoomMode.QUICK else RoomStatus.OPEN
 
 
 def _new_deadline() -> datetime:

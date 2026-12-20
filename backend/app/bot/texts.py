@@ -32,13 +32,13 @@ HELP = (
 ANONYMOUS = "Anonim admin o'ynay olmaydi. Iltimos, o'z nomingizdan yozing."
 ERROR = "Xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring."
 NO_LEADERS = "Hali hech kim o'yinni tugatmagan. Birinchi bo'ling!"
-GAME_ABORTED = "O'yin to'xtatildi, chunki hech kim yurmadi."
+NEW_GAME = "Yangi o'yin uchun /uno yuboring."
+GAME_ABORTED = f"O'yin to'xtatildi, chunki hech kim yurmadi.\n\n{NEW_GAME}"
 INVITATION = "Men bilan UNO o'ynang!"
 SHARE_BUTTON = "Do'stlarni taklif qilish"
 JOIN_BUTTON = "O'yinga qo'shilish"
 PLAY_BUTTON = "O'yinni ochish"
 MENU_BUTTON = "O'ynash"
-PLAY_AGAIN_BUTTON = "Yana o'ynash"
 
 COMPLAINT_BUTTON = "Shikoyatlar"
 CANCEL_BUTTON = "Bekor qilish"
@@ -132,5 +132,11 @@ def game_finished(standings: Sequence[tuple[User, GameResult]]) -> str:
     winner, result = standings[0]
     lines = [f"{r.placement}. {user.first_name}" for user, r in standings]
     return "\n".join(
-        [f"O'yin tugadi! G'olib: {winner.first_name} (+{result.score} ochko)", "", *lines]
+        [
+            f"O'yin tugadi! G'olib: {winner.first_name} (+{result.score} ochko)",
+            "",
+            *lines,
+            "",
+            NEW_GAME,
+        ]
     )

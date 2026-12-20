@@ -1,18 +1,18 @@
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
-import type { Game } from "../../types/api";
+import type { Game, Room } from "../../types/api";
 
 interface Props {
   game: Game;
   myId: number;
   busy: boolean;
-  /** A quick room closes after its game, so there is no room to return to. */
-  isQuick: boolean;
+  /** The room closed with the game, so another game needs a new one. */
+  mode?: Room["mode"];
   onPlayAgain: () => void;
   onHome: () => void;
 }
 
-export function ResultsDialog({ game, myId, busy, isQuick, onPlayAgain, onHome }: Props) {
+export function ResultsDialog({ game, myId, busy, mode, onPlayAgain, onHome }: Props) {
   const results = game.results ?? [];
   const winner = results[0];
   // Players who left are no longer in the list of players.
@@ -30,9 +30,13 @@ export function ResultsDialog({ game, myId, busy, isQuick, onPlayAgain, onHome }
         ))}
       </ol>
       <div className="flex flex-col gap-2">
-        <Button disabled={busy} onClick={onPlayAgain}>
-          {isQuick ? "Yana o'ynash" : "Xonaga qaytish"}
-        </Button>
+        {mode === "group" ? (
+          <p className="text-center">Yangi o'yin uchun guruhda /uno yuboring.</p>
+        ) : (
+          <Button disabled={busy} onClick={onPlayAgain}>
+            {mode === "quick" ? "Yana o'ynash" : "Yangi xona ochish"}
+          </Button>
+        )}
         <Button kind="plain" onClick={onHome}>
           Bosh sahifa
         </Button>

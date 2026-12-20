@@ -12,6 +12,7 @@ import { ResultsDialog } from "../features/game/ResultsDialog";
 import { useBubbles } from "../hooks/useBubbles";
 import { useSecondsLeft } from "../hooks/useSecondsLeft";
 import { openRoom, quickPlay } from "../services/api";
+import { shoutUno } from "../services/sound";
 import { confirmAction, showBackButton, vibrate } from "../services/telegram";
 import { COLOR_NAMES } from "../services/texts";
 import { useApp } from "../store/app";
@@ -25,10 +26,10 @@ function turnText(game: Game, isMyTurn: boolean): string {
   }
   if (game.phase === "after_draw") return "Olgan kartangiz mos keldi";
   if (game.phase === "choose_color") return "Rangni tanlang";
-  if (game.phase === "challenge") return "Sizga +4 tashlandi";
   if (game.pending_draw > 0) {
+    const answer = game.top_card.value === "wild_draw_four" ? "+4" : "+2 yoki +4";
     return game.playable_card_ids.length > 0
-      ? `+2 tashlang yoki ${game.pending_draw} ta karta oling`
+      ? `${answer} tashlang yoki ${game.pending_draw} ta karta oling`
       : `${game.pending_draw} ta karta olasiz`;
   }
   return game.playable_card_ids.length > 0 ? "Navbat sizda" : "Mos karta yo'q, karta oling";
@@ -102,6 +103,7 @@ export function GameTable() {
   }
 
   async function callUno(current: number) {
+    shoutUno();
     if (await act({ type: "uno" })) setCalledUno(current);
   }
 
@@ -193,16 +195,6 @@ export function GameTable() {
             <Button kind="light" disabled={busy} onClick={() => act({ type: "pass" })}>
               Kartani qoldirish
             </Button>
-          )}
-          {isMyTurn && game.phase === "challenge" && (
-            <>
-              <Button kind="light" disabled={busy} onClick={() => act({ type: "challenge", accept: true })}>
-                4 ta karta olish
-              </Button>
-              <Button kind="light" disabled={busy} onClick={() => act({ type: "challenge", accept: false })}>
-                E'tiroz bildirish
-              </Button>
-            </>
           )}
           {canCallUno && (
             <Button className="font-display ring-2 ring-white" disabled={busy} onClick={() => callUno(game.decision)}>

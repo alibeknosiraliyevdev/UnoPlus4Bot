@@ -11,7 +11,6 @@ from app.game_engine.cards import Card, Color, Value
 from app.game_engine.deck import DECK
 from app.game_engine.events import Event, EventType
 from app.game_engine.rules import (
-    FAILED_CHALLENGE_PENALTY,
     HAND_SIZE,
     MAX_PLAYERS,
     MIN_PLAYERS,
@@ -30,7 +29,6 @@ class Phase(StrEnum):
     PLAY = "play"  # play a card or draw
     AFTER_DRAW = "after_draw"  # play the card just drawn, or pass
     CHOOSE_COLOR = "choose_color"
-    CHALLENGE = "challenge"  # accept a Wild Draw Four or challenge it
     FINISHED = "finished"
 
 
@@ -72,13 +70,11 @@ class UnoGame:
     # decision it was started for is still open.
     decision: int = 0
     drawn_card: Card | None = None
-    # The last Wild Draw Four was played by someone who held the color in play.
-    was_bluff: bool = False
     # The current player announced UNO before playing their second-to-last card.
     uno_called: bool = False
     # Has one card, did not call UNO and can be caught until the next turn starts.
     uno_pending: int | None = None
-    # Cards from Draw Twos played on one another: the current player adds one or draws them.
+    # Cards from draw cards played on one another: the current player adds one or draws them.
     pending_draw: int = 0
     winner: int | None = None
     left: list[int] = field(default_factory=list)  # players who left, in order
@@ -177,7 +173,10 @@ class UnoGame:
 
     def _fits(self, card: Card) -> bool:
         if self.pending_draw:
-            return card.value is Value.DRAW_TWO
+            # Wild Draw Four goes on either draw card, Draw Two only on another Draw Two.
+            if self.top_card.value is Value.DRAW_TWO:
+                return card.value in (Value.DRAW_TWO, Value.WILD_DRAW_FOUR)
+            return card.value is Value.WILD_DRAW_FOUR
         return is_playable(card, self.color, self.top_card.value)
 
     # Actions
@@ -199,9 +198,6 @@ class UnoGame:
         hand.remove(card)
         self.discard_pile.append(card)
         self.uno_pending = player if len(hand) == 1 and not self.uno_called else None
-        self.was_bluff = card.value is Value.WILD_DRAW_FOUR and any(
-            other.color == self.color for other in hand
-        )
         self.color = card.color
         events = [Event(EventType.PLAYED, player, {"card_id": card.id})]
         if not hand:
@@ -224,7 +220,7 @@ class UnoGame:
     def draw(self, player: int) -> list[Event]:
         """Draw one card. If it fits, the player may play it; otherwise the turn ends.
 
-        After Draw Twos the player instead draws all their cards and loses the turn.
+        After draw cards the player instead draws all their cards and loses the turn.
         """
         self._require_turn(player, Phase.PLAY)
         self.uno_pending = None
@@ -246,22 +242,6 @@ class UnoGame:
         self._require_turn(player, Phase.AFTER_DRAW)
         self._end_turn()
         return [Event(EventType.PASSED, player)]
-
-    def accept_draw_four(self, player: int) -> list[Event]:
-        self._require_turn(player, Phase.CHALLENGE)
-        self.uno_pending = None
-        return self._draw_and_lose_turn(player, 4)
-
-    def challenge_draw_four(self, player: int) -> list[Event]:
-        """Claim that the Wild Draw Four was played while holding the color in play."""
-        self._require_turn(player, Phase.CHALLENGE)
-        self.uno_pending = None
-        challenged = Event(EventType.CHALLENGED, player, {"successful": self.was_bluff})
-        if not self.was_bluff:
-            return [challenged, *self._draw_and_lose_turn(player, FAILED_CHALLENGE_PENALTY)]
-        offender = self.players[self._seat_after(-1)]
-        self._wait_for(Phase.PLAY)
-        return [challenged, *self._give_cards(offender, 4)]
 
     def call_uno(self, player: int) -> list[Event]:
         """Announce one card left: before playing the second-to-last card, or right after it."""
@@ -292,8 +272,8 @@ class UnoGame:
     def timeout(self) -> list[Event]:
         """Decide for a current player who did not act within TURN_SECONDS.
 
-        They draw one card and lose the turn. A color is chosen from their hand, and a Wild Draw
-        Four is accepted.
+        They draw one card, or the cards of draw cards, and lose the turn. A color is chosen from
+        their hand.
         """
         if self.phase is Phase.FINISHED:
             raise GameRuleError(ErrorCode.GAME_FINISHED)
@@ -302,8 +282,6 @@ class UnoGame:
         match self.phase:
             case Phase.CHOOSE_COLOR:
                 return [timed_out, *self.choose_color(player, self._most_common_color(player))]
-            case Phase.CHALLENGE:
-                return [timed_out, *self.accept_draw_four(player)]
             case Phase.AFTER_DRAW:
                 return [timed_out, *self.pass_turn(player)]
             case _:
@@ -315,8 +293,7 @@ class UnoGame:
     def remove_player(self, player: int) -> list[Event]:
         """Take out a player who left. Their cards go back into the draw pile.
 
-        The last player remaining wins. A Wild Draw Four waiting for an answer is cancelled if
-        either of its two players leaves.
+        The last player remaining wins. Draw cards aimed at a player who leaves are cancelled.
         """
         self._require_player(player)
         if self.phase is Phase.FINISHED:
@@ -325,9 +302,6 @@ class UnoGame:
         if self.phase is Phase.CHOOSE_COLOR and player == self.current_player:
             events += self.choose_color(player, self._most_common_color(player))
         was_current = player == self.current_player
-        answers_draw_four = self.phase is Phase.CHALLENGE and (
-            was_current or player == self.players[self._seat_after(-1)]
-        )
 
         seat = self.players.index(player)
         next_player = self.players[self._seat_after()] if was_current else self.current_player
@@ -339,14 +313,13 @@ class UnoGame:
         if self.uno_pending == player:
             self.uno_pending = None
         if was_current:
-            # Draw Twos aimed at the player who left are cancelled.
             self.drawn_card = None
             self.uno_called = False
             self.pending_draw = 0
 
         if len(self.players) == 1:
             return events + self._end(self.players[0])
-        if was_current or answers_draw_four:
+        if was_current:
             self._wait_for(Phase.PLAY)
         return events
 
@@ -366,7 +339,6 @@ class UnoGame:
             "phase": self.phase.value,
             "decision": self.decision,
             "drawn_card": self.drawn_card.id if self.drawn_card else None,
-            "was_bluff": self.was_bluff,
             "uno_called": self.uno_called,
             "uno_pending": self.uno_pending,
             "pending_draw": self.pending_draw,
@@ -380,6 +352,10 @@ class UnoGame:
         if sorted(card_id for pile in piles for card_id in pile) != list(range(len(DECK))):
             raise ValueError("saved game does not contain every card exactly once")
         drawn_card = data["drawn_card"]
+        phase, pending_draw = data["phase"], data.get("pending_draw", 0)
+        if phase == "challenge":
+            # Saved before Wild Draw Four could be stacked, while waiting for an answer to one.
+            phase, pending_draw = Phase.PLAY, 4
         return cls(
             players=list(data["players"]),
             hands={
@@ -391,14 +367,12 @@ class UnoGame:
             color=Color(data["color"]) if data["color"] else None,
             seat=data["seat"],
             direction=data["direction"],
-            phase=Phase(data["phase"]),
+            phase=Phase(phase),
             decision=data["decision"],
             drawn_card=None if drawn_card is None else DECK[drawn_card],
-            was_bluff=data["was_bluff"],
             uno_called=data["uno_called"],
             uno_pending=data["uno_pending"],
-            # Games saved before Draw Twos could be stacked have none.
-            pending_draw=data.get("pending_draw", 0),
+            pending_draw=pending_draw,
             winner=data["winner"],
             left=list(data["left"]),
             rng=rng or SystemRandom(),
@@ -452,7 +426,7 @@ class UnoGame:
             case Value.DRAW_TWO:
                 self.pending_draw += 2
             case Value.WILD_DRAW_FOUR:
-                self.phase = Phase.CHALLENGE
+                self.pending_draw += 4
         return []
 
     def _draw_and_lose_turn(self, player: int, count: int) -> list[Event]:

@@ -297,21 +297,10 @@ test("a playable card is not compulsory: the player can draw instead", async () 
   expect(screen.queryByRole("button", { name: "Karta olish" })).toBeNull();
 });
 
-test.each([
-  ["4 ta karta olish", true],
-  ["E'tiroz bildirish", false],
-])("answering a Wild Draw Four with %s", async (label, accept) => {
-  const requests = await openGame(
-    { phase: "challenge", playable_card_ids: [] },
-    { "POST /games/game/challenge": makeGame() },
-  );
-
-  fireEvent.click(button(label));
-
-  await waitFor(() => expect(actions(requests)[0]?.body).toMatchObject({ accept }));
-});
-
-test("calling UNO with two cards, once", async () => {
+test("calling UNO with two cards, once, shouts it", async () => {
+  const speak = vi.fn();
+  vi.stubGlobal("speechSynthesis", { speak, cancel: vi.fn(), getVoices: () => [] });
+  vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
   const state = { hand: [RED_5, BLUE_7], playable_card_ids: [RED_5.id] };
   const requests = await openGame(state, { "POST /games/game/uno": makeGame(state) });
 
@@ -319,6 +308,32 @@ test("calling UNO with two cards, once", async () => {
 
   await waitFor(() => noButton("UNO!"));
   expect(actions(requests)).toHaveLength(1);
+  expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: "¡Unooo!", lang: "es-ES" }));
+  vi.unstubAllGlobals();
+});
+
+test("calling UNO works without any sound", async () => {
+  const state = { hand: [RED_5, BLUE_7], playable_card_ids: [RED_5.id] };
+  const requests = await openGame(state, { "POST /games/game/uno": makeGame(state) });
+
+  fireEvent.click(button("UNO!"));
+
+  await waitFor(() => noButton("UNO!"));
+  expect(actions(requests)).toHaveLength(1);
+});
+
+test("a Wild Draw Four can be answered only with another", async () => {
+  const WILD_DRAW_FOUR = { id: 104, value: "wild_draw_four", color: null } as const;
+  await openGame({
+    pending_draw: 4,
+    top_card: { id: 103, value: "wild_draw_four", color: null },
+    color: "blue",
+    hand: [WILD_DRAW_FOUR, RED_5],
+    playable_card_ids: [WILD_DRAW_FOUR.id],
+  });
+
+  expect(screen.getByText("+4 tashlang yoki 4 ta karta oling")).toBeTruthy();
+  expect(button("4 ta karta olish")).toBeTruthy();
 });
 
 test("catching a player who forgot, but not yourself", async () => {
@@ -559,10 +574,15 @@ test("when the group's room has closed, the next one is opened in the group", as
 test("a Draw Two can be answered with another, or its cards drawn", async () => {
   const BLUE_DRAW_TWO = { id: 30, value: "draw_two", color: "blue" } as const;
   const requests = await openGame(
-    { pending_draw: 4, hand: [RED_5, BLUE_DRAW_TWO], playable_card_ids: [BLUE_DRAW_TWO.id] },
+    {
+      pending_draw: 4,
+      top_card: { id: 31, value: "draw_two", color: "red" },
+      hand: [RED_5, BLUE_DRAW_TWO],
+      playable_card_ids: [BLUE_DRAW_TWO.id],
+    },
     { "POST /games/game/draw": makeGame({ current_player_id: 2 }) },
   );
-  expect(screen.getByText("+2 tashlang yoki 4 ta karta oling")).toBeTruthy();
+  expect(screen.getByText("+2 yoki +4 tashlang yoki 4 ta karta oling")).toBeTruthy();
   expect((button("Qizil 5") as HTMLButtonElement).disabled).toBe(true);
   expect((button("Ko'k +2") as HTMLButtonElement).disabled).toBe(false);
 

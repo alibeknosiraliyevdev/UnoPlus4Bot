@@ -15,7 +15,6 @@ class EventType(StrEnum):
     REVERSED = "reversed"
     UNO_CALLED = "uno_called"
     UNO_CAUGHT = "uno_caught"
-    CHALLENGED = "challenged"
     TIMED_OUT = "timed_out"
     LEFT = "left"
     FINISHED = "finished"

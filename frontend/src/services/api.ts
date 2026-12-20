@@ -65,7 +65,6 @@ export async function signIn(): Promise<Me> {
 export type GameAction =
   | { type: "play"; card_id: number; color?: Color }
   | { type: "choose-color"; color: Color }
-  | { type: "challenge"; accept: boolean }
   | { type: "draw" | "pass" | "uno" | "catch" };
 
 export async function act(gameId: string, { type, ...fields }: GameAction): Promise<Game> {

@@ -8,7 +8,6 @@ from app.api.dependencies import CurrentUser, Db
 from app.models import User
 from app.schemas.chat import MessageOut, NewMessage
 from app.schemas.games import (
-    AnswerDrawFour,
     CardOut,
     ChooseColor,
     GameAction,
@@ -105,16 +104,6 @@ async def pass_turn(game_id: UUID, body: GameAction, user: CurrentUser, db: Db) 
 async def choose_color(game_id: UUID, body: ChooseColor, user: CurrentUser, db: Db) -> GameOut:
     return await _act(
         db, game_id, user, body, "choose_color", lambda g: g.choose_color(user.id, body.color)
-    )
-
-
-@router.post("/challenge")
-async def challenge(game_id: UUID, body: AnswerDrawFour, user: CurrentUser, db: Db) -> GameOut:
-    """Challenge a Wild Draw Four, or accept it."""
-    if body.accept:
-        return await _act(db, game_id, user, body, "accept", lambda g: g.accept_draw_four(user.id))
-    return await _act(
-        db, game_id, user, body, "challenge", lambda g: g.challenge_draw_four(user.id)
     )
 
 

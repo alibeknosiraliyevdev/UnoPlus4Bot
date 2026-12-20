@@ -26,8 +26,6 @@ def act_randomly(game: UnoGame, rng: Random) -> None:
     match game.phase:
         case Phase.CHOOSE_COLOR:
             game.choose_color(player, rng.choice(list(Color)))
-        case Phase.CHALLENGE:
-            rng.choice([game.accept_draw_four, game.challenge_draw_four])(player)
         case _:
             playable = game.view_for(player).playable_card_ids
             if playable and rng.random() < 0.9:
@@ -57,7 +55,8 @@ def test_random_games_stay_consistent_and_finish(players: int) -> None:
                 assert game.color is None
             elif game.color is None:
                 assert game.winner is not None and game.top_card.is_wild
-            assert game.pending_draw == 0 or game.top_card.value is Value.DRAW_TWO
+            draw_cards = (Value.DRAW_TWO, Value.WILD_DRAW_FOUR)
+            assert game.pending_draw == 0 or game.top_card.value in draw_cards
         results = game.results()  # raises if the game did not finish
         assert results[0].player == game.winner
         assert [r.placement for r in results].count(1) == 1
@@ -71,8 +70,20 @@ def test_restored_game_continues() -> None:
     play(game, A, "w4", Color.BLUE)
 
     restored = UnoGame.from_dict(json.loads(json.dumps(game.to_dict())))
+    restored.draw(B)
 
-    assert restored.challenge_draw_four(B)[0].data == {"successful": True}
+    assert len(restored.hands[B]) == 6
+
+
+def test_game_waiting_for_a_challenge_continues_after_the_rules_changed() -> None:
+    game = make_game("w4 r1 b2", "b3 r4")
+    play(game, A, "w4", Color.BLUE)
+    saved = game.to_dict()
+    saved |= {"phase": "challenge", "was_bluff": True, "pending_draw": 0}
+
+    restored = UnoGame.from_dict(saved)
+
+    assert (restored.phase, restored.pending_draw, restored.current_player) == (Phase.PLAY, 4, B)
 
 
 def test_damaged_save_is_rejected() -> None:
@@ -106,14 +117,6 @@ def test_view_lists_playable_cards_for_the_current_player() -> None:
     game.draw(A)
 
     assert game.view_for(A).playable_card_ids == [card_id(game, A, "r9")]
-
-
-def test_view_does_not_reveal_a_bluff() -> None:
-    honest, bluff = make_game("w4 b1 b2", "r3 r4"), make_game("w4 r1 b2", "r3 r4")
-    events = [game.play(A, card_id(game, A, "w4"), Color.BLUE) for game in (honest, bluff)]
-
-    assert honest.view_for(B) == bluff.view_for(B)
-    assert events[0] == events[1]
 
 
 def test_changing_a_view_does_not_change_the_game() -> None:

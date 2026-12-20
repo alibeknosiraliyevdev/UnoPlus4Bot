@@ -106,7 +106,7 @@ async def test_one_action_keeps_the_game_going(players: list[Player], sessions: 
 
 
 async def act_somehow(player: Player, game: dict[str, Any]) -> dict[str, Any]:
-    action = {"choose_color": "choose-color", "after_draw": "pass", "challenge": "challenge"}
+    action = {"choose_color": "choose-color", "after_draw": "pass"}
     response = await player.act(game["id"], action.get(game["phase"], "draw"), color="red")
     assert response.status_code == 200, response.text
     state: dict[str, Any] = response.json()

@@ -70,8 +70,7 @@ def test_cards_of_others_cannot_be_played() -> None:
 def test_actions_need_their_phase() -> None:
     game = make_game("r1 w r2", "r3 r4")
 
-    for action in ("pass_turn", "accept_draw_four", "challenge_draw_four"):
-        refuses(game, ErrorCode.WRONG_PHASE, action, A)
+    refuses(game, ErrorCode.WRONG_PHASE, "pass_turn", A)
     refuses(game, ErrorCode.WRONG_PHASE, "choose_color", A, Color.RED)
     play(game, A, "w")
     refuses(game, ErrorCode.WRONG_PHASE, "play", A, card_id(game, A, "r1"))
@@ -191,6 +190,7 @@ def test_wild_waits_for_a_color() -> None:
 
     play(game, A, "w")
     assert (game.current_player, game.phase, game.color) == (A, Phase.CHOOSE_COLOR, None)
+    assert game.view_for(A).playable_card_ids == []
     refuses(game, ErrorCode.NOT_YOUR_TURN, "choose_color", B, Color.BLUE)
 
     game.choose_color(A, Color.GREEN)
@@ -206,59 +206,42 @@ def test_color_is_only_for_wild_cards() -> None:
 # Wild Draw Four
 
 
-def test_accepted_draw_four() -> None:
-    game = make_game("w4 b1 b2", "r3 r4", "r6 r7")
+def test_draw_four_can_be_answered_with_another() -> None:
+    game = make_game("w4 b1 b2", "w4 rd r4", "r6 r7")
     play(game, A, "w4", Color.BLUE)
-    assert (game.current_player, game.phase) == (B, Phase.CHALLENGE)
-    refuses(game, ErrorCode.WRONG_PHASE, "draw", B)
-    refuses(game, ErrorCode.NOT_YOUR_TURN, "challenge_draw_four", C)
+    assert (game.current_player, game.phase, game.pending_draw) == (B, Phase.PLAY, 4)
+    # Draw Two cannot go on a Wild Draw Four.
+    assert game.view_for(B).playable_card_ids == [card_id(game, B, "w4")]
 
-    game.accept_draw_four(B)
+    play(game, B, "w4", Color.GREEN)
+    assert (game.current_player, game.pending_draw, game.color) == (C, 8, Color.GREEN)
+    game.draw(C)
 
-    assert counts(game) == [2, 6, 2]
+    assert counts(game) == [2, 2, 10]
+    assert (game.current_player, game.pending_draw) == (A, 0)
+
+
+def test_draw_four_goes_on_a_draw_two() -> None:
+    game = make_game("rd r2 r1", "w4 bd r4", "gd r7")
+    play(game, A, "rd")
+    assert sorted(game.view_for(B).playable_card_ids) == sorted(
+        [card_id(game, B, "w4"), card_id(game, B, "bd")]
+    )
+
+    play(game, B, "w4", Color.BLUE)
+
+    assert (game.current_player, game.pending_draw) == (C, 6)
+    assert game.view_for(C).playable_card_ids == []
+
+
+def test_draw_four_can_be_drawn_instead() -> None:
+    game = make_game("w4 b1 b2", "w4 r3 r4", "r6 r7")
+    play(game, A, "w4", Color.BLUE)
+
+    game.draw(B)
+
+    assert counts(game) == [2, 7, 2]
     assert (game.current_player, game.phase, game.color) == (C, Phase.PLAY, Color.BLUE)
-
-
-def test_successful_challenge_makes_the_bluffer_draw() -> None:
-    game = make_game("w4 r1 b2", "b3 r4", "r6 r7")
-    play(game, A, "w4", Color.BLUE)
-
-    events = game.challenge_draw_four(B)
-
-    assert events[0].data == {"successful": True}
-    assert counts(game) == [6, 2, 2]
-    assert (game.current_player, game.phase, game.color) == (B, Phase.PLAY, Color.BLUE)
-
-
-def test_successful_challenge_finds_the_bluffer_when_playing_backwards() -> None:
-    game = make_game("rr r1 r2", "r6 r7", "w4 r3 b1")
-    play(game, A, "rr")
-    play(game, C, "w4", Color.BLUE)
-
-    game.challenge_draw_four(B)
-
-    assert counts(game) == [2, 2, 6]
-
-
-@pytest.mark.parametrize("rest", ["b5 b2", "w b2"])
-def test_failed_challenge_costs_six_cards(rest: str) -> None:
-    """Holding the same number or another wild card is not a bluff: only the color counts."""
-    game = make_game(f"w4 {rest}", "b3 r4", "r6 r7", top="r5")
-    play(game, A, "w4", Color.BLUE)
-
-    events = game.challenge_draw_four(B)
-
-    assert events[0].data == {"successful": False}
-    assert counts(game) == [2, 8, 2]
-    assert game.current_player == C
-
-
-def test_bluff_is_judged_by_the_color_chosen_before() -> None:
-    game = make_game("w b1 b2", "w4 b3 g1", "r6 r7")
-    play(game, A, "w", Color.BLUE)
-    play(game, B, "w4", Color.RED)
-
-    assert game.challenge_draw_four(C)[0].data == {"successful": True}
 
 
 # Drawing
@@ -453,7 +436,7 @@ def test_timeout_chooses_the_most_common_color() -> None:
     assert (game.color, game.current_player) == (Color.GREEN, B)
 
 
-def test_timeout_accepts_a_draw_four() -> None:
+def test_timeout_draws_the_cards_of_a_draw_four() -> None:
     game = make_game("w4 r1 b2", "r3 r4", "r6 r7")
     play(game, A, "w4", Color.BLUE)
 
@@ -524,26 +507,16 @@ def test_last_player_wins_when_the_others_leave() -> None:
     refuses(game, ErrorCode.GAME_FINISHED, "remove_player", B)
 
 
-@pytest.mark.parametrize(("leaver", "current"), [(A, B), (B, C)])
-def test_leaving_cancels_an_open_draw_four(leaver: int, current: int) -> None:
+@pytest.mark.parametrize(("leaver", "current", "pending"), [(A, B, 4), (B, C, 0), (C, B, 4)])
+def test_draw_four_is_cancelled_only_when_its_target_leaves(
+    leaver: int, current: int, pending: int
+) -> None:
     game = make_game("w4 r1 b2", "r3 r4", "r6 r7")
     play(game, A, "w4", Color.BLUE)
 
     game.remove_player(leaver)
 
-    assert (game.current_player, game.phase, game.color) == (current, Phase.PLAY, Color.BLUE)
-    assert sorted(counts(game)) == [2, 2]
-
-
-def test_bystander_leaving_keeps_an_open_draw_four() -> None:
-    game = make_game("w4 r1 b2", "r3 r4", "r6 r7")
-    play(game, A, "w4", Color.BLUE)
-
-    game.remove_player(C)
-
-    assert game.phase is Phase.CHALLENGE
-    assert game.challenge_draw_four(B)[0].data == {"successful": True}
-    assert counts(game) == [6, 2]
+    assert (game.current_player, game.phase, game.pending_draw) == (current, Phase.PLAY, pending)
 
 
 @pytest.mark.parametrize("wild", ["w", "w4"])

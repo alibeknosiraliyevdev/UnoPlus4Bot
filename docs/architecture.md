@@ -352,7 +352,7 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 | Simultaneous or repeated requests could corrupt a game. | Per-game lock, action IDs and state versions. |
 | A restart could end active games. | All state is in PostgreSQL, and the app connects again by itself. |
 | With 10 players, the draw pile can run out even after reshuffling the discard pile. | Define and test this case in the engine. |
-| Wild cards, +4 challenges and UNO calls leave a turn waiting for input. | Model the waiting state explicitly in the engine. |
+| Wild cards, draw cards and UNO calls leave a turn waiting for input. | Model the waiting state explicitly in the engine. |
 
 ## Decided
 

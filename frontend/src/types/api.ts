@@ -48,7 +48,7 @@ export interface Game {
   id: string;
   version: number;
   room_id: string;
-  phase: "play" | "after_draw" | "choose_color" | "challenge" | "finished";
+  phase: "play" | "after_draw" | "choose_color" | "finished";
   players: GamePlayer[];
   hand: Card[];
   playable_card_ids: number[];
@@ -60,7 +60,7 @@ export interface Game {
   decision: number;
   seconds_left: number | null;
   uno_pending_player_id: number | null;
-  /** Cards from Draw Twos for the current player: play another one or draw them. */
+  /** Cards from draw cards for the current player: play another one or draw them. */
   pending_draw: number;
   results: { user_id: number; placement: number; score: number }[] | null;
   /** The newest ones. A new message does not change `version`. */

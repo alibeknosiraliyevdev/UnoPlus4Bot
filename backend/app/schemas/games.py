@@ -24,10 +24,6 @@ class ChooseColor(GameAction):
     color: Color
 
 
-class AnswerDrawFour(GameAction):
-    accept: bool = Field(False, description="Draw four cards instead of challenging")
-
-
 class CardOut(BaseModel):
     id: int
     value: Value
@@ -67,7 +63,7 @@ class GameOut(BaseModel):
     seconds_left: float | None
     uno_pending_player_id: int | None = Field(description="Has not called UNO and can be caught")
     pending_draw: int = Field(
-        description="Cards from Draw Twos for the current player: play another one or draw them"
+        description="Cards from draw cards for the current player: play another one or draw them"
     )
     results: list[ResultOut] | None = Field(description="Set once the game is over")
     messages: list[MessageOut] = Field(

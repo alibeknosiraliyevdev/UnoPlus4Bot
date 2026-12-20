@@ -70,7 +70,6 @@ async def test_rule_errors(players: list[Player]) -> None:
     assert error(await current.act(game["id"], "play", card_id=-1)) == (409, "card_not_in_hand")
     assert error(await current.act(game["id"], "uno")) == (409, "cannot_call_uno")
     assert error(await current.act(game["id"], "catch")) == (409, "nobody_to_catch")
-    assert error(await current.act(game["id"], "challenge")) == (409, "wrong_phase")
     assert error(await current.post(f"/games/{game['id']}/draw")) == (422, "invalid_request")
     bad_color = await current.act(game["id"], "choose-color", color="pink")
     assert error(bad_color) == (422, "invalid_request")
@@ -157,8 +156,6 @@ async def take_turn(player: Player, rng: Random, game_id: str) -> dict[str, Any]
     match state["phase"]:
         case "choose_color":
             response = await player.act(game_id, "choose-color", color="blue")
-        case "challenge":
-            response = await player.act(game_id, "challenge", accept=rng.random() < 0.5)
         case _ if state["playable_card_ids"]:
             response = await player.act(
                 game_id, "play", card_id=rng.choice(state["playable_card_ids"])

@@ -16,20 +16,16 @@ A game is one round for 2 to 10 players.
 | -------------- | ----------------------------------------------------------------------------- |
 | Skip           | The next player loses their turn                                              |
 | Reverse        | The direction changes; with two players it acts like Skip                     |
-| Draw Two       | The next player plays a Draw Two too, or draws all the cards and loses the turn |
+| Draw Two       | The next player adds a draw card, or draws all the cards and loses the turn   |
 | Wild           | The player chooses the color                                                  |
-| Wild Draw Four | The player chooses the color; the next player draws four and loses their turn |
+| Wild Draw Four | The player chooses the color; the next player adds one or draws all the cards |
 
-**Draw Twos add up.** A player hit by Draw Two may answer with a Draw Two of any color, and then the next
-player faces four cards, and so on. A player without one, or who prefers not to play it, draws them all
-and loses the turn. Nothing else can be played on them, and Wild Draw Four cannot be stacked. If the
-player they are aimed at leaves, they are cancelled.
+**Draw cards add up.** A player hit by Draw Two may answer with a Draw Two of any color or a Wild Draw
+Four, and one hit by Wild Draw Four with another Wild Draw Four. The next player then faces all the cards,
+and so on. A player who cannot or does not want to answer draws them all and loses the turn. Nothing else
+can be played on them. If the player they are aimed at leaves, they are cancelled.
 
-**Challenge.** Wild Draw Four is allowed only without a card of the color in play, but the game lets
-a player bluff. The next player can accept it or challenge:
-
-- If it was a bluff, the bluffer draws four and the challenger takes a normal turn.
-- If not, the challenger draws six and loses the turn.
+Wild Draw Four can be played at any time, so there is no challenge.
 
 **First card.** It acts as if the dealer had played it. After Reverse the dealer starts, after Wild
 the first player chooses the color and then plays, and Wild Draw Four is shuffled back.
@@ -43,12 +39,11 @@ turn starts, anyone can catch a player who forgot, who then draws one card.
 
 Each decision has 30 seconds. After that the game decides:
 
-| Waiting for                | Result                                                |
-| -------------------------- | ----------------------------------------------------- |
-| A card                     | The player draws one card, or the cards of the Draw Twos, and loses the turn |
-| Playing the drawn card     | The player keeps it and loses the turn                |
-| A color                    | The color the player holds most                       |
-| A Wild Draw Four response  | Accepted: the player draws four and loses the turn    |
+| Waiting for            | Result                                                                    |
+| ---------------------- | ------------------------------------------------------------------------- |
+| A card                 | The player draws one card, or the cards of draw cards, and loses the turn |
+| Playing the drawn card | The player keeps it and loses the turn                                    |
+| A color                | The color the player holds most                                           |
 
 Missing three turns in a row counts as leaving. The server decides this, not the engine.
 

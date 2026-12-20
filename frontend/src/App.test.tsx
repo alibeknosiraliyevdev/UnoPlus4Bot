@@ -556,6 +556,22 @@ test("when the group's room has closed, the next one is opened in the group", as
   noButton("Yangi xona ochish");
 });
 
+test("a Draw Two can be answered with another, or its cards drawn", async () => {
+  const BLUE_DRAW_TWO = { id: 30, value: "draw_two", color: "blue" } as const;
+  const requests = await openGame(
+    { pending_draw: 4, hand: [RED_5, BLUE_DRAW_TWO], playable_card_ids: [BLUE_DRAW_TWO.id] },
+    { "POST /games/game/draw": makeGame({ current_player_id: 2 }) },
+  );
+  expect(screen.getByText("+2 tashlang yoki 4 ta karta oling")).toBeTruthy();
+  expect((button("Qizil 5") as HTMLButtonElement).disabled).toBe(true);
+  expect((button("Ko'k +2") as HTMLButtonElement).disabled).toBe(false);
+
+  fireEvent.click(button("4 ta karta olish"));
+
+  await screen.findByText("Navbat: Vali");
+  expect(actions(requests).map((r) => r.path)).toEqual(["/games/game/draw"]);
+});
+
 // Chat
 
 const hello = { id: 1, user_id: 2, name: "Vali", text: "Salom" };

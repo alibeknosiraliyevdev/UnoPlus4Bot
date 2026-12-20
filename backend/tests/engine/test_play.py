@@ -112,13 +112,78 @@ def test_two_player_reverse_acts_like_skip(name: str) -> None:
     assert game.current_player == A
 
 
-def test_draw_two_cannot_be_stacked() -> None:
-    game = make_game("rd r2 r1", "bd r4", "r6 r7")
+def test_draw_two_can_be_answered_with_another() -> None:
+    game = make_game("rd r2 r1", "bd r4 b5", "gd r7")
 
     play(game, A, "rd")
+    assert (game.current_player, game.pending_draw) == (B, 2)
+    # Only another Draw Two, of any color, can be played.
+    assert game.view_for(B).playable_card_ids == [card_id(game, B, "bd")]
+    refuses(game, ErrorCode.CARD_NOT_PLAYABLE, "play", B, card_id(game, B, "r4"))
+    play(game, B, "bd")
+    assert (game.current_player, game.pending_draw) == (C, 4)
+    play(game, C, "gd")
+
+    # The first player has none and draws all six.
+    assert game.view_for(A).playable_card_ids == []
+    events = game.draw(A)
+    assert [(e.type, e.data) for e in events] == [
+        (EventType.DREW, {"count": 6}),
+        (EventType.SKIPPED, {}),
+    ]
+    assert counts(game) == [8, 2, 1]
+    assert (game.current_player, game.pending_draw, game.color) == (B, 0, Color.GREEN)
+    assert game.view_for(B).playable_card_ids == []
+
+
+def test_drawing_is_allowed_with_a_draw_two_in_hand() -> None:
+    game = make_game("rd r2 r1", "bd r4", "r6 r7")
+    play(game, A, "rd")
+
+    game.draw(B)
 
     assert counts(game) == [2, 4, 2]
-    assert (game.current_player, game.phase) == (C, Phase.PLAY)
+    assert (game.current_player, game.phase, game.pending_draw) == (C, Phase.PLAY, 0)
+
+
+def test_running_out_of_time_draws_the_cards_of_draw_twos() -> None:
+    game = make_game("rd r2 r1", "bd r4", "r6 r7")
+    play(game, A, "rd")
+
+    game.timeout()
+
+    assert counts(game) == [2, 4, 2]
+    assert game.current_player == C
+
+
+def test_draw_twos_are_cancelled_when_their_target_leaves() -> None:
+    game = make_game("rd r2 r1", "bd r4", "r6 r7")
+    play(game, A, "rd")
+
+    game.remove_player(B)
+
+    assert (game.current_player, game.pending_draw) == (C, 0)
+    play(game, C, "r6")
+
+
+def test_a_winning_draw_two_passes_on_what_was_pending() -> None:
+    game = make_game("rd r2", "bd", "r6 r7")
+    play(game, A, "rd")
+
+    play(game, B, "bd")
+
+    assert game.winner == B
+    assert counts(game) == [1, 0, 6]
+
+
+def test_pending_draw_twos_are_saved() -> None:
+    game = make_game("rd r2 r1", "bd r4", "r6 r7")
+    play(game, A, "rd")
+
+    saved = game.to_dict()
+    assert UnoGame.from_dict(saved).pending_draw == 2
+    del saved["pending_draw"]
+    assert UnoGame.from_dict(saved).pending_draw == 0
 
 
 def test_wild_waits_for_a_color() -> None:
@@ -236,6 +301,7 @@ def test_discard_pile_is_reshuffled_when_the_draw_pile_runs_out() -> None:
     game.seat = 1
 
     play(game, B, "rd")
+    game.draw(A)
 
     assert counts(game) == [4, 2]
     # Player 1 got the last old card and one reshuffled card; the old top card was reshuffled too.
@@ -270,7 +336,7 @@ def test_calling_uno_prevents_a_penalty(before: bool) -> None:
     refuses(game, ErrorCode.NOBODY_TO_CATCH, "catch_uno", B)
 
 
-def test_forgotten_uno_costs_two_cards() -> None:
+def test_forgotten_uno_costs_one_card() -> None:
     game = make_game("r1 r2", "r3 r4", "r6 r7")
     play(game, A, "r1")
     refuses(game, ErrorCode.NOBODY_TO_CATCH, "catch_uno", A)
@@ -278,7 +344,7 @@ def test_forgotten_uno_costs_two_cards() -> None:
     events = game.catch_uno(C)
 
     assert (events[0].player, events[0].data) == (A, {"by": C})
-    assert counts(game) == [3, 2, 2]
+    assert counts(game) == [2, 2, 2]
     assert game.current_player == B
     refuses(game, ErrorCode.NOBODY_TO_CATCH, "catch_uno", B)
 
@@ -289,7 +355,7 @@ def test_uno_can_be_caught_while_choosing_a_color() -> None:
 
     game.catch_uno(B)
 
-    assert counts(game) == [3, 2]
+    assert counts(game) == [2, 2]
     assert game.phase is Phase.CHOOSE_COLOR
 
 

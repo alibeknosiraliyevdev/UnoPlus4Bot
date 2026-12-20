@@ -60,6 +60,8 @@ export interface Game {
   decision: number;
   seconds_left: number | null;
   uno_pending_player_id: number | null;
+  /** Cards from Draw Twos for the current player: play another one or draw them. */
+  pending_draw: number;
   results: { user_id: number; placement: number; score: number }[] | null;
   /** The newest ones. A new message does not change `version`. */
   messages: Message[];

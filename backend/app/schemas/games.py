@@ -66,6 +66,9 @@ class GameOut(BaseModel):
     decision: int = Field(description="Grows with each new decision")
     seconds_left: float | None
     uno_pending_player_id: int | None = Field(description="Has not called UNO and can be caught")
+    pending_draw: int = Field(
+        description="Cards from Draw Twos for the current player: play another one or draw them"
+    )
     results: list[ResultOut] | None = Field(description="Set once the game is over")
     messages: list[MessageOut] = Field(
         description="The newest ones, in order. A new message does not change `version`"

@@ -50,6 +50,7 @@ class PlayerView:
     phase: Phase
     decision: int
     uno_pending: int | None
+    pending_draw: int
 
 
 @dataclass(slots=True)
@@ -77,6 +78,8 @@ class UnoGame:
     uno_called: bool = False
     # Has one card, did not call UNO and can be caught until the next turn starts.
     uno_pending: int | None = None
+    # Cards from Draw Twos played on one another: the current player adds one or draws them.
+    pending_draw: int = 0
     winner: int | None = None
     left: list[int] = field(default_factory=list)  # players who left, in order
     rng: Random = field(default_factory=SystemRandom, repr=False, compare=False)
@@ -160,6 +163,7 @@ class UnoGame:
             phase=self.phase,
             decision=self.decision,
             uno_pending=self.uno_pending,
+            pending_draw=self.pending_draw,
         )
 
     def _playable_cards(self, player: int) -> list[Card]:
@@ -172,6 +176,8 @@ class UnoGame:
         return []
 
     def _fits(self, card: Card) -> bool:
+        if self.pending_draw:
+            return card.value is Value.DRAW_TWO
         return is_playable(card, self.color, self.top_card.value)
 
     # Actions
@@ -216,10 +222,16 @@ class UnoGame:
         return events + self._apply_effect(self.top_card)
 
     def draw(self, player: int) -> list[Event]:
-        """Draw one card. If it fits, the player may play it; otherwise the turn ends."""
+        """Draw one card. If it fits, the player may play it; otherwise the turn ends.
+
+        After Draw Twos the player instead draws all their cards and loses the turn.
+        """
         self._require_turn(player, Phase.PLAY)
         self.uno_pending = None
         self.uno_called = False
+        if self.pending_draw:
+            count, self.pending_draw = self.pending_draw, 0
+            return self._draw_and_lose_turn(player, count)
         events = self._give_cards(player, 1)
         drawn = self.hands[player][-1]
         if events[0].data["count"] and self._fits(drawn):
@@ -327,8 +339,10 @@ class UnoGame:
         if self.uno_pending == player:
             self.uno_pending = None
         if was_current:
+            # Draw Twos aimed at the player who left are cancelled.
             self.drawn_card = None
             self.uno_called = False
+            self.pending_draw = 0
 
         if len(self.players) == 1:
             return events + self._end(self.players[0])
@@ -355,6 +369,7 @@ class UnoGame:
             "was_bluff": self.was_bluff,
             "uno_called": self.uno_called,
             "uno_pending": self.uno_pending,
+            "pending_draw": self.pending_draw,
             "winner": self.winner,
             "left": list(self.left),
         }
@@ -382,6 +397,8 @@ class UnoGame:
             was_bluff=data["was_bluff"],
             uno_called=data["uno_called"],
             uno_pending=data["uno_pending"],
+            # Games saved before Draw Twos could be stacked have none.
+            pending_draw=data.get("pending_draw", 0),
             winner=data["winner"],
             left=list(data["left"]),
             rng=rng or SystemRandom(),
@@ -433,7 +450,7 @@ class UnoGame:
                 self._end_turn()
                 return [Event(EventType.SKIPPED, skipped)]
             case Value.DRAW_TWO:
-                return self._draw_and_lose_turn(self.current_player, 2)
+                self.pending_draw += 2
             case Value.WILD_DRAW_FOUR:
                 self.phase = Phase.CHALLENGE
         return []
@@ -465,6 +482,8 @@ class UnoGame:
         """End the game. A final draw card still counts: its cards raise the winner's score."""
         winner = self.current_player
         penalty = {Value.DRAW_TWO: 2, Value.WILD_DRAW_FOUR: 4}.get(last_card.value, 0)
+        penalty += self.pending_draw
+        self.pending_draw = 0
         events: list[Event] = []
         if penalty:
             events = self._give_cards(self.players[self._seat_after()], penalty)

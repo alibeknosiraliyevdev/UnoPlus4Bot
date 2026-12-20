@@ -26,6 +26,11 @@ function turnText(game: Game, isMyTurn: boolean): string {
   if (game.phase === "after_draw") return "Olgan kartangiz mos keldi";
   if (game.phase === "choose_color") return "Rangni tanlang";
   if (game.phase === "challenge") return "Sizga +4 tashlandi";
+  if (game.pending_draw > 0) {
+    return game.playable_card_ids.length > 0
+      ? `+2 tashlang yoki ${game.pending_draw} ta karta oling`
+      : `${game.pending_draw} ta karta olasiz`;
+  }
   return game.playable_card_ids.length > 0 ? "Navbat sizda" : "Mos karta yo'q, karta oling";
 }
 
@@ -158,6 +163,7 @@ export function GameTable() {
           <p className="flex shrink-0 items-center gap-2 rounded-full bg-black/25 px-4 py-1.5">
             <Shape color={game.color} className="w-4" style={{ color: COLOR_VALUES[game.color] }} />
             {COLOR_NAMES[game.color]} rang
+            {game.pending_draw > 0 && <strong className="ml-1 font-display">+{game.pending_draw}</strong>}
           </p>
         )}
       </div>
@@ -180,7 +186,7 @@ export function GameTable() {
           {/* The same as touching the pile. Without it a playable card looks compulsory. */}
           {isMyTurn && game.phase === "play" && (
             <Button kind="light" disabled={busy} onClick={() => act({ type: "draw" })}>
-              Karta olish
+              {game.pending_draw > 0 ? `${game.pending_draw} ta karta olish` : "Karta olish"}
             </Button>
           )}
           {isMyTurn && game.phase === "after_draw" && (

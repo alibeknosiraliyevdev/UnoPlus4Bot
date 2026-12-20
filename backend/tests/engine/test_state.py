@@ -6,7 +6,7 @@ from random import Random
 
 import pytest
 
-from app.game_engine import ErrorCode, GameRuleError, Phase, UnoGame
+from app.game_engine import ErrorCode, GameRuleError, Phase, UnoGame, Value
 from engine.helpers import A, B, Color, card_id, make_game, play
 
 
@@ -52,10 +52,12 @@ def test_random_games_stay_consistent_and_finish(players: int) -> None:
             saved = json.loads(json.dumps(game.to_dict()))
             assert UnoGame.from_dict(saved) == game
             assert game.decision >= decision
-            assert (game.color is None) == (
-                game.phase is Phase.CHOOSE_COLOR
-                or (game.winner is not None and game.top_card.is_wild)
-            )
+            # A wild card has no color until it is chosen, or if it ended the game.
+            if game.phase is Phase.CHOOSE_COLOR:
+                assert game.color is None
+            elif game.color is None:
+                assert game.winner is not None and game.top_card.is_wild
+            assert game.pending_draw == 0 or game.top_card.value is Value.DRAW_TWO
         results = game.results()  # raises if the game did not finish
         assert results[0].player == game.winner
         assert [r.placement for r in results].count(1) == 1

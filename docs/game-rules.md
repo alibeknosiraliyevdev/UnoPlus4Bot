@@ -16,11 +16,14 @@ A game is one round for 2 to 10 players.
 | -------------- | ----------------------------------------------------------------------------- |
 | Skip           | The next player loses their turn                                              |
 | Reverse        | The direction changes; with two players it acts like Skip                     |
-| Draw Two       | The next player draws two cards and loses their turn                          |
+| Draw Two       | The next player plays a Draw Two too, or draws all the cards and loses the turn |
 | Wild           | The player chooses the color                                                  |
 | Wild Draw Four | The player chooses the color; the next player draws four and loses their turn |
 
-Draw cards cannot be stacked.
+**Draw Twos add up.** A player hit by Draw Two may answer with a Draw Two of any color, and then the next
+player faces four cards, and so on. A player without one, or who prefers not to play it, draws them all
+and loses the turn. Nothing else can be played on them, and Wild Draw Four cannot be stacked. If the
+player they are aimed at leaves, they are cancelled.
 
 **Challenge.** Wild Draw Four is allowed only without a card of the color in play, but the game lets
 a player bluff. The next player can accept it or challenge:
@@ -34,7 +37,7 @@ the first player chooses the color and then plays, and Wild Draw Four is shuffle
 ## UNO
 
 A player calls UNO just before playing their second-to-last card or right after it. Until the next
-turn starts, anyone can catch a player who forgot, who then draws two cards.
+turn starts, anyone can catch a player who forgot, who then draws one card.
 
 ## Time limit
 
@@ -42,7 +45,7 @@ Each decision has 30 seconds. After that the game decides:
 
 | Waiting for                | Result                                                |
 | -------------------------- | ----------------------------------------------------- |
-| A card                     | The player draws one card and loses the turn          |
+| A card                     | The player draws one card, or the cards of the Draw Twos, and loses the turn |
 | Playing the drawn card     | The player keeps it and loses the turn                |
 | A color                    | The color the player holds most                       |
 | A Wild Draw Four response  | Accepted: the player draws four and loses the turn    |

@@ -7,7 +7,7 @@ from app.game_engine.cards import Card, Color, Value
 MIN_PLAYERS = 2
 MAX_PLAYERS = 10
 HAND_SIZE = 7
-UNO_PENALTY = 2
+UNO_PENALTY = 1
 FAILED_CHALLENGE_PENALTY = 6
 # How long to wait for a decision before calling `UnoGame.timeout`. The engine has no clock.
 TURN_SECONDS = 30

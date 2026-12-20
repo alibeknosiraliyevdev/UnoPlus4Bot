@@ -58,6 +58,9 @@ def test_first_reverse_with_two_players_lets_the_dealer_start() -> None:
 
 def test_first_draw_two_hits_the_first_player() -> None:
     game, _ = deal("rd", players=3)
+    assert (game.current_player, game.pending_draw) == (2, 2)
+
+    game.draw(2)
 
     assert len(game.hands[2]) == 9
     assert game.current_player == 3

@@ -51,6 +51,7 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
         decision=view.decision,
         seconds_left=seconds_until(state.game.decision_deadline),
         uno_pending_player_id=view.uno_pending,
+        pending_draw=view.pending_draw,
         results=[
             ResultOut(user_id=r.player, placement=r.placement, score=r.score)
             for r in state.engine.results()

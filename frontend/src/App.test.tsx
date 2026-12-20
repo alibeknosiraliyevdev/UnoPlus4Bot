@@ -277,11 +277,24 @@ test("drawing, and keeping the drawn card", async () => {
   );
   expect(screen.getByText(/Mos karta yo'q/)).toBeTruthy();
 
-  fireEvent.click(button(/^Karta olish/));
+  fireEvent.click(button(/^Karta olish,/));
   fireEvent.click(await screen.findByRole("button", { name: "Kartani qoldirish" }));
 
   await screen.findByText("Navbat: Vali");
   expect(actions(requests).map((r) => r.path)).toEqual(["/games/game/draw", "/games/game/pass"]);
+});
+
+test("a playable card is not compulsory: the player can draw instead", async () => {
+  const requests = await openGame(
+    { hand: [WILD], playable_card_ids: [WILD.id] },
+    { "POST /games/game/draw": makeGame({ current_player_id: 2 }) },
+  );
+
+  fireEvent.click(button("Karta olish"));
+
+  await screen.findByText("Navbat: Vali");
+  expect(actions(requests).map((r) => r.path)).toEqual(["/games/game/draw"]);
+  expect(screen.queryByRole("button", { name: "Karta olish" })).toBeNull();
 });
 
 test.each([
@@ -325,14 +338,14 @@ test("catching a player who forgot, but not yourself", async () => {
 test("nothing can be played on another player's turn", async () => {
   await openGame({ current_player_id: 2, playable_card_ids: [] });
 
-  expect((button(/^Karta olish/) as HTMLButtonElement).disabled).toBe(true);
+  expect((button(/^Karta olish,/) as HTMLButtonElement).disabled).toBe(true);
   noButton("UNO!");
 });
 
 test("a refused action is explained", async () => {
   await openGame({}, { "POST /games/game/draw": failure(409, "not_your_turn") });
 
-  fireEvent.click(button(/^Karta olish/));
+  fireEvent.click(button(/^Karta olish,/));
 
   expect(await screen.findByText("Navbat sizda emas.")).toBeTruthy();
 });
@@ -343,7 +356,7 @@ test("a lost answer is asked for again with the same action ID", async () => {
     { "POST /games/game/draw": ["offline", makeGame({ current_player_id: 2 })] },
   );
 
-  fireEvent.click(button(/^Karta olish/));
+  fireEvent.click(button(/^Karta olish,/));
 
   expect(await screen.findByText("Navbat: Vali")).toBeTruthy();
   const [first, second] = actions(requests);
@@ -443,7 +456,7 @@ test("an expired session is renewed without the player noticing", async () => {
     { "POST /games/game/draw": [failure(401, "unauthorized"), makeGame({ current_player_id: 2 })] },
   );
 
-  fireEvent.click(button(/^Karta olish/));
+  fireEvent.click(button(/^Karta olish,/));
 
   expect(await screen.findByText("Navbat: Vali")).toBeTruthy();
   expect(requests.filter((r) => r.path === "/auth/telegram")).toHaveLength(2);

@@ -131,6 +131,12 @@ export function GameTable() {
           )}
         </div>
         <div className="flex flex-wrap justify-center gap-2 empty:hidden">
+          {/* The same as touching the pile. Without it a playable card looks compulsory. */}
+          {isMyTurn && game.phase === "play" && (
+            <Button kind="light" disabled={busy} onClick={() => act({ type: "draw" })}>
+              Karta olish
+            </Button>
+          )}
           {isMyTurn && game.phase === "after_draw" && (
             <Button kind="light" disabled={busy} onClick={() => act({ type: "pass" })}>
               Kartani qoldirish

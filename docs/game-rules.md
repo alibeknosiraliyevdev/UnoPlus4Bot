@@ -7,7 +7,7 @@ A game is one round for 2 to 10 players.
 
 - Play a card that matches the color in play or the value of the top card, or play a wild card.
 - Or draw one card. If it fits, the player may play that card or pass. Otherwise the turn ends.
-- Drawing is allowed even with a playable card in hand.
+- Drawing is allowed even with a playable card in hand, so no card, not even Wild Draw Four, has to be played.
 - When the draw pile is empty, the discard pile except its top card is reshuffled.
 
 ## Special cards

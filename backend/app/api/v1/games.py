@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser, Db
-from app.models import User
+from app.models import GameHistory, User
 from app.schemas.chat import MessageOut, NewMessage
 from app.schemas.games import (
     CardOut,
@@ -15,6 +15,7 @@ from app.schemas.games import (
     GamePlayerOut,
     PlayCard,
     ResultOut,
+    UnoCallOut,
     seconds_until,
 )
 from app.schemas.users import PublicUser
@@ -22,6 +23,9 @@ from app.services.chat import get_messages, send_message
 from app.services.games import Action, GameState, act, get_game
 
 router = APIRouter(prefix="/games/{game_id}", tags=["games"])
+
+# The name the UNO action is logged under.
+UNO_CALL = "uno"
 
 
 async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> GameOut:
@@ -51,6 +55,7 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
         seconds_left=seconds_until(state.game.decision_deadline),
         uno_pending_player_id=view.uno_pending,
         pending_draw=view.pending_draw,
+        last_uno_call=await _last_uno_call(db, state),
         results=[
             ResultOut(user_id=r.player, placement=r.placement, score=r.score)
             for r in state.engine.results()
@@ -62,6 +67,20 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
             for m, user in await get_messages(db, state.game.id)
         ],
     )
+
+
+async def _last_uno_call(db: AsyncSession, state: GameState) -> UnoCallOut | None:
+    call = (
+        await db.execute(
+            select(GameHistory.sequence, GameHistory.user_id)
+            .where(GameHistory.game_id == state.game.id, GameHistory.event_type == UNO_CALL)
+            .order_by(GameHistory.sequence.desc())
+            .limit(1)
+        )
+    ).first()
+    if call is None or call.user_id is None:
+        return None
+    return UnoCallOut(sequence=call.sequence, user_id=call.user_id)
 
 
 async def _act(
@@ -109,7 +128,7 @@ async def choose_color(game_id: UUID, body: ChooseColor, user: CurrentUser, db: 
 
 @router.post("/uno")
 async def call_uno(game_id: UUID, body: GameAction, user: CurrentUser, db: Db) -> GameOut:
-    return await _act(db, game_id, user, body, "uno", lambda g: g.call_uno(user.id))
+    return await _act(db, game_id, user, body, UNO_CALL, lambda g: g.call_uno(user.id))
 
 
 @router.post("/catch")

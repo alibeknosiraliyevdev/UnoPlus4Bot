@@ -44,6 +44,11 @@ class ResultOut(BaseModel):
     score: int
 
 
+class UnoCallOut(BaseModel):
+    sequence: int = Field(description="Grows with each change of the game; tells calls apart")
+    user_id: int
+
+
 class GameOut(BaseModel):
     """The game as one player sees it. Other players' cards are only counted."""
 
@@ -64,6 +69,9 @@ class GameOut(BaseModel):
     uno_pending_player_id: int | None = Field(description="Has not called UNO and can be caught")
     pending_draw: int = Field(
         description="Cards from draw cards for the current player: play another one or draw them"
+    )
+    last_uno_call: UnoCallOut | None = Field(
+        description="The latest UNO call, so that every player can hear it"
     )
     results: list[ResultOut] | None = Field(description="Set once the game is over")
     messages: list[MessageOut] = Field(

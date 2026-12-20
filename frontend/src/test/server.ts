@@ -170,6 +170,7 @@ export function makeGame(changes: Partial<Game> = {}): Game {
     seconds_left: 30,
     uno_pending_player_id: null,
     pending_draw: 0,
+    last_uno_call: null,
     results: null,
     messages: [],
     ...changes,

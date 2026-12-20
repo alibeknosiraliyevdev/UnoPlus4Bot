@@ -11,6 +11,7 @@ import { Opponents } from "../features/game/Opponents";
 import { ResultsDialog } from "../features/game/ResultsDialog";
 import { useBubbles } from "../hooks/useBubbles";
 import { useSecondsLeft } from "../hooks/useSecondsLeft";
+import { useUnoShouts } from "../hooks/useUnoShouts";
 import { openRoom, quickPlay } from "../services/api";
 import { shoutUno } from "../services/sound";
 import { confirmAction, showBackButton, vibrate } from "../services/telegram";
@@ -50,6 +51,7 @@ export function GameTable() {
   const [calledUno, setCalledUno] = useState<number | null>(null);
 
   const bubbles = useBubbles(game?.messages);
+  useUnoShouts(game?.last_uno_call, me?.id);
   const [isChatOpen, setChatOpen] = useState(false);
   /** The newest message when the chat was last open. */
   const [lastRead, setLastRead] = useState(0);

@@ -298,9 +298,7 @@ test("a playable card is not compulsory: the player can draw instead", async () 
 });
 
 test("calling UNO with two cards, once, shouts it", async () => {
-  const speak = vi.fn();
-  vi.stubGlobal("speechSynthesis", { speak, cancel: vi.fn(), getVoices: () => [] });
-  vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play");
   const state = { hand: [RED_5, BLUE_7], playable_card_ids: [RED_5.id] };
   const requests = await openGame(state, { "POST /games/game/uno": makeGame(state) });
 
@@ -308,11 +306,12 @@ test("calling UNO with two cards, once, shouts it", async () => {
 
   await waitFor(() => noButton("UNO!"));
   expect(actions(requests)).toHaveLength(1);
-  expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: "¡Unooo!", lang: "es-ES" }));
-  vi.unstubAllGlobals();
+  expect(play).toHaveBeenCalledTimes(1);
+  play.mockRestore();
 });
 
-test("calling UNO works without any sound", async () => {
+test("calling UNO works when the phone cannot play sound", async () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new Error("muted"));
   const state = { hand: [RED_5, BLUE_7], playable_card_ids: [RED_5.id] };
   const requests = await openGame(state, { "POST /games/game/uno": makeGame(state) });
 
@@ -320,6 +319,22 @@ test("calling UNO works without any sound", async () => {
 
   await waitFor(() => noButton("UNO!"));
   expect(actions(requests)).toHaveLength(1);
+  play.mockRestore();
+});
+
+test("other players' UNO calls are heard once, older ones not at all", async () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+  await openGame({ last_uno_call: { sequence: 3, user_id: 2 } });
+  expect(play).not.toHaveBeenCalled();
+
+  push("/games/game", makeGame({ version: 2, last_uno_call: { sequence: 5, user_id: 2 } }));
+  push("/games/game", makeGame({ version: 3, last_uno_call: { sequence: 5, user_id: 2 } }));
+  expect(play).toHaveBeenCalledTimes(1);
+
+  // Your own call already played when you pressed the button.
+  push("/games/game", makeGame({ version: 4, last_uno_call: { sequence: 7, user_id: 1 } }));
+  expect(play).toHaveBeenCalledTimes(1);
+  play.mockRestore();
 });
 
 test("a Wild Draw Four can be answered only with another", async () => {

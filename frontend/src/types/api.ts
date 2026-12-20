@@ -62,9 +62,17 @@ export interface Game {
   uno_pending_player_id: number | null;
   /** Cards from draw cards for the current player: play another one or draw them. */
   pending_draw: number;
+  /** The latest UNO call, so that every player can hear it. */
+  last_uno_call: UnoCall | null;
   results: { user_id: number; placement: number; score: number }[] | null;
   /** The newest ones. A new message does not change `version`. */
   messages: Message[];
+}
+
+export interface UnoCall {
+  /** Grows with each change of the game; tells calls apart. */
+  sequence: number;
+  user_id: number;
 }
 
 export interface Statistics {

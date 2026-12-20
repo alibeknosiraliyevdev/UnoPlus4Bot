@@ -35,6 +35,9 @@ the first player chooses the color and then plays, and Wild Draw Four is shuffle
 A player calls UNO just before playing their second-to-last card or right after it. Until the next
 turn starts, anyone can catch a player who forgot, who then draws one card.
 
+Every player hears the call: the game state carries the latest one, and the Mini App plays a
+recorded shout when it changes.
+
 ## Time limit
 
 Each decision has 30 seconds. After that the game decides:

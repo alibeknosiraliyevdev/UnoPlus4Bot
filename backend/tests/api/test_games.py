@@ -2,7 +2,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from random import Random
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx2 import AsyncClient
@@ -139,6 +139,30 @@ async def test_expired_turn_passes_when_anyone_looks(
     counts = {p["id"]: p["card_count"] for p in state["players"]}
     assert counts[current.id] == before + 1
     assert error(await current.act(game["id"], "draw")) == (409, "not_your_turn")
+
+
+async def keep_two_cards(sessions: Sessions, game_id: str, player: int) -> None:
+    """Put all but two of the player's cards back into the draw pile."""
+    async with sessions.begin() as db:
+        game = await db.get_one(Game, UUID(game_id))
+        snapshot = dict(game.snapshot)
+        seat = snapshot["players"].index(player)
+        hands = [list(hand) for hand in snapshot["hands"]]
+        snapshot["draw_pile"] = snapshot["draw_pile"] + hands[seat][2:]
+        hands[seat] = hands[seat][:2]
+        game.snapshot = snapshot | {"hands": hands}
+
+
+async def test_everyone_sees_an_uno_call(players: list[Player], sessions: Sessions) -> None:
+    game = await settle_first_card(await start_game(*players), players)
+    current, other = by_turn(game, players)
+    assert game["last_uno_call"] is None
+    await keep_two_cards(sessions, game["id"], current.id)
+
+    called = (await current.act(game["id"], "uno")).json()["last_uno_call"]
+    seen = (await other.get(f"/games/{game['id']}")).json()["last_uno_call"]
+
+    assert called == seen == {"sequence": called["sequence"], "user_id": current.id}
 
 
 async def test_acting_too_late_fails(players: list[Player], sessions: Sessions) -> None:

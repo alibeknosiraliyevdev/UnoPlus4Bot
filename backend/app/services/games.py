@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.game_engine import MIN_PLAYERS, TURN_SECONDS, Event, Phase, UnoGame
@@ -30,6 +30,9 @@ type Action = Callable[[UnoGame], list[Event]]
 
 # A game is stopped after nobody has acted for this many rounds.
 MAX_IDLE_ROUNDS = 2
+# A player who misses this many turns in a row is out. More than the idle rounds, so that a game
+# everyone has abandoned gets no winner.
+MAX_MISSED_TURNS = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,11 +121,15 @@ async def forfeit(db: AsyncSession, room: GameRoom, user_id: int) -> None:
         await _apply(db, state, room, "leave", lambda e: e.remove_player(user_id), user_id=user_id)
 
 
-async def expire_turn(db: AsyncSession, game_id: UUID) -> None:
-    """Pass the turn if its time is up, or stop the game if everyone seems to be gone."""
+async def expire_turn(db: AsyncSession, game_id: UUID) -> int | None:
+    """Pass the turn if its time is up, or stop the game if everyone seems to be gone.
+
+    If the current player has missed too many turns, change nothing and return their ID: they have
+    to leave the room.
+    """
     room, game = await _lock_rows(db, game_id)
     if not _is_expired(game):
-        return
+        return None
     state = GameState(game, UnoGame.from_dict(game.snapshot))
     idle_turns = MAX_IDLE_ROUNDS * len(state.engine.players)
     latest = (
@@ -133,8 +140,34 @@ async def expire_turn(db: AsyncSession, game_id: UUID) -> None:
     )
     if list(await db.scalars(latest)) == ["timeout"] * idle_turns:
         await _abort(db, game, room)
-    else:
-        await _time_out(db, state, room)
+        return None
+    player = state.engine.current_player
+    if (
+        state.engine.phase is not Phase.CHOOSE_COLOR
+        and await _count_missed_turns(db, game_id, player) + 1 >= MAX_MISSED_TURNS
+    ):
+        return player
+    await _time_out(db, state, room)
+    return None
+
+
+async def _count_missed_turns(db: AsyncSession, game_id: UUID, player: int) -> int:
+    """Turns the player has missed since they last did anything.
+
+    Not choosing a color is not counted: when a game begins with it, the same player's turn follows.
+    """
+    last_action = (
+        select(func.coalesce(func.max(GameHistory.sequence), 0))
+        .where(GameHistory.game_id == game_id, GameHistory.user_id == player)
+        .scalar_subquery()
+    )
+    missed = select(func.count()).where(
+        GameHistory.game_id == game_id,
+        GameHistory.sequence > last_action,
+        GameHistory.payload.contains({"events": [{"type": "timed_out", "player": player}]}),
+        ~GameHistory.payload.contains({"events": [{"type": "color_chosen"}]}),
+    )
+    return await db.scalar(missed) or 0
 
 
 async def _abort(db: AsyncSession, game: Game, room: GameRoom) -> None:

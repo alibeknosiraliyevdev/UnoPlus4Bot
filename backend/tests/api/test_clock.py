@@ -12,9 +12,10 @@ from sqlalchemy import func, select, update
 
 from api.helpers import Player, error, open_room, sign_in, start_game
 from app.database import Sessions
+from app.game_engine import Event, Phase, UnoGame
 from app.models import Game, GameHistory, GamePlayer, GameResult, GameRoom, GameStatus
 from app.realtime.clock import run_clock, tick
-from app.services.games import MAX_IDLE_ROUNDS
+from app.services.games import MAX_IDLE_ROUNDS, MAX_MISSED_TURNS
 
 LONG_AGO = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -58,7 +59,18 @@ async def test_only_expired_turns_pass(players: list[Player], sessions: Sessions
         assert await db.scalar(timeouts) == 1
 
 
-async def test_a_game_without_players_is_stopped(players: list[Player], sessions: Sessions) -> None:
+@pytest.mark.parametrize("phase", [Phase.PLAY, Phase.CHOOSE_COLOR])
+async def test_a_game_without_players_is_stopped(
+    players: list[Player], sessions: Sessions, monkeypatch: pytest.MonkeyPatch, phase: Phase
+) -> None:
+    deal = UnoGame.start
+
+    def start(ids: list[int]) -> tuple[UnoGame, list[Event]]:
+        while (dealt := deal(ids))[0].phase is not phase:
+            pass
+        return dealt
+
+    monkeypatch.setattr(UnoGame, "start", start)
     game = await start_game(*players)
     path = f"/games/{game['id']}"
     for _ in range(MAX_IDLE_ROUNDS * len(players)):
@@ -90,7 +102,68 @@ async def test_one_action_keeps_the_game_going(players: list[Player], sessions: 
     await expire_turns(sessions)
     await tick(sessions)
 
-    assert (await players[0].get(f"/games/{game['id']}")).status_code == 200
+    state = (await current.get(f"/games/{game['id']}")).json()
+    assert state["results"] is None
+
+
+async def act_somehow(player: Player, game: dict[str, Any]) -> dict[str, Any]:
+    action = {"choose_color": "choose-color", "after_draw": "pass", "challenge": "challenge"}
+    response = await player.act(game["id"], action.get(game["phase"], "draw"), color="red")
+    assert response.status_code == 200, response.text
+    state: dict[str, Any] = response.json()
+    return state
+
+
+async def play_without(
+    absent: Player, present: Player, game: dict[str, Any], sessions: Sessions, turns: int
+) -> dict[str, Any]:
+    """Let one player miss turns while the other keeps playing. Return the other's view."""
+    missed = 0
+    while missed < turns:
+        game = (await present.get(f"/games/{game['id']}")).json()
+        if game["current_player_id"] == present.id:
+            await act_somehow(present, game)
+        else:
+            await expire_turns(sessions)
+            await tick(sessions)
+            # Choosing the first color is not a turn of its own.
+            missed += game["phase"] != "choose_color"
+    state: dict[str, Any] = (await present.get(f"/games/{game['id']}")).json()
+    return state
+
+
+async def test_missing_three_turns_in_a_row_loses_the_game(
+    players: list[Player], sessions: Sessions
+) -> None:
+    absent, present, _ = players
+    game = await start_game(absent, present)
+
+    state = await play_without(absent, present, game, sessions, MAX_MISSED_TURNS - 1)
+    assert state["results"] is None
+    state = await play_without(absent, present, game, sessions, 1)
+
+    assert [r["user_id"] for r in state["results"]] == [present.id, absent.id]
+    assert error(await absent.get(f"/games/{game['id']}")) == (404, "game_not_found")
+    assert (await absent.get("/users/me/stats")).json()["losses"] == 1
+    room = (await present.get(f"/rooms/{game['room_id']}")).json()
+    assert ([p["id"] for p in room["players"]], room["owner_id"]) == ([present.id], present.id)
+
+
+async def test_coming_back_in_time_starts_the_count_again(
+    players: list[Player], sessions: Sessions
+) -> None:
+    absent, present, _ = players
+    game = await start_game(absent, present)
+    await play_without(absent, present, game, sessions, MAX_MISSED_TURNS - 1)
+    while (state := (await present.get(f"/games/{game['id']}")).json())[
+        "current_player_id"
+    ] == present.id:
+        await act_somehow(present, state)
+    await act_somehow(absent, (await absent.get(f"/games/{game['id']}")).json())
+
+    state = await play_without(absent, present, game, sessions, MAX_MISSED_TURNS - 1)
+
+    assert state["results"] is None
 
 
 async def test_a_broken_game_does_not_stop_the_others(

@@ -28,7 +28,8 @@ const ERRORS: Record<string, string> = {
   room_full: "Bu xonada bo'sh joy qolmagan.",
   not_room_owner: "O'yinni faqat xona egasi boshlaydi.",
   not_enough_players: "Boshlash uchun kamida 2 o'yinchi kerak.",
-  game_not_found: "Bu o'yin topilmadi.",
+  game_not_found:
+    "Siz endi bu o'yinda emassiz. Ketma-ket 3 marta yurmagan o'yinchi o'yindan chiqariladi.",
   game_finished: "O'yin tugagan.",
   game_aborted: "Hech kim yurmagani uchun o'yin to'xtatildi.",
   not_your_turn: "Navbat sizda emas.",

@@ -65,8 +65,9 @@ a code and changes nothing. Three outputs have different audiences:
 
 Each API process also runs a clock that looks once a second for turns whose time is up, quick games that
 are due and people who stopped waiting for one. Each change locks the room and checks again, so several
-clocks do no harm. If nobody acts for two whole rounds, the game is stopped without results. Otherwise an
-abandoned game would go on forever.
+clocks do no harm. Someone who misses three turns in a row leaves the room, which loses them the game. If nobody
+acts for two whole rounds, the game is stopped without results, because an abandoned game should have no
+winner.
 
 ### Quick play
 
@@ -304,16 +305,12 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 | With 10 players, the draw pile can run out even after reshuffling the discard pile. | Define and test this case in the engine. |
 | Wild cards, +4 challenges and UNO calls leave a turn waiting for input. | Model the waiting state explicitly in the engine. |
 
-## Open product questions
-
-- **Absent players:** someone who closes the app during a game stays in it, and each of their turns takes
-  the full 30 seconds. Should they be removed after missing a few turns in a row?
-
 ## Decided
 
 - A game is one round.
 - A player who leaves is removed from the game, and the last one remaining wins.
 - A decision has 30 seconds. Then the player draws one card and loses the turn.
+- A player who misses three turns in a row is out, as if they had left.
 - PostgreSQL replaces Redis for locks and messages between processes. Redis can be added if there are
   ever more players than that can serve.
 - Local development does not use Docker.

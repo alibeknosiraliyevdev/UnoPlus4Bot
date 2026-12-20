@@ -9,10 +9,10 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.game_engine import MIN_PLAYERS
-from app.models import GamePlayer, GameRoom, RoomInvitation, RoomMode, RoomStatus
+from app.models import Game, GamePlayer, GameRoom, RoomInvitation, RoomMode, RoomStatus
 from app.repositories import rooms as queries
 from app.services.errors import RoomError, RoomErrorCode
-from app.services.games import forfeit
+from app.services.games import expire_turn, forfeit
 
 # No 0, 1, I or O, which are easily confused when someone types the code.
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -130,6 +130,14 @@ async def leave_room(db: AsyncSession, room_id: UUID, user_id: int) -> None:
     _plan_start(room, len(remaining))
     await db.flush()
     await queries.announce(db, room)
+
+
+async def end_turn(db: AsyncSession, game_id: UUID) -> None:
+    """Do what is due when a turn's time is up. Someone who keeps missing turns has to leave."""
+    absent = await expire_turn(db, game_id)
+    if absent is not None:
+        game = await db.get_one(Game, game_id)
+        await leave_room(db, game.room_id, absent)
 
 
 async def remove_absent(db: AsyncSession, room_id: UUID, user_id: int) -> None:

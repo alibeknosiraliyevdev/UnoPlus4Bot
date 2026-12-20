@@ -47,6 +47,8 @@ Each decision has 30 seconds. After that the game decides:
 | A color                    | The color the player holds most                       |
 | A Wild Draw Four response  | Accepted: the player draws four and loses the turn    |
 
+Missing three turns in a row counts as leaving. The server decides this, not the engine.
+
 The engine has no clock. The caller measures `TURN_SECONDS` and calls `timeout()` only if
 `decision` is still the number it was when the timer started.
 

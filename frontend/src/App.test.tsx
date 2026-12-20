@@ -391,6 +391,14 @@ test("a stopped game leads home with an explanation", async () => {
   expect(button("O'yin yaratish")).toBeTruthy();
 });
 
+test("a player who missed too many turns is told why they are out", async () => {
+  await openGame({});
+
+  cut("/games/game", 4404, "game_not_found");
+
+  expect(await screen.findByText(/Ketma-ket 3 marta yurmagan/)).toBeTruthy();
+});
+
 test("the connection gets a new session when the old one has run out", async () => {
   const requests = await openGame(
     {},

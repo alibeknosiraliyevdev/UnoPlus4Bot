@@ -17,6 +17,8 @@ export function Lobby() {
   useEffect(() => (roomId ? watchRoom(roomId) : undefined), [roomId, watchRoom]);
   const seconds = useSecondsLeft(deadline);
   const isQuick = room?.mode === "quick";
+  // In a group the person who opened the room may be away.
+  const canStart = room?.mode === "group" || room?.owner_id === me?.id;
   // Nobody can be matched with a player who is not waiting any more.
   const back = useCallback(
     () => (isQuick ? void leaveRoom() : go({ name: "home" })),
@@ -80,12 +82,12 @@ export function Lobby() {
       </section>
 
       <div className="flex flex-col gap-2">
-        {!isQuick && room.owner_id === me?.id && (
+        {!isQuick && canStart && (
           <Button disabled={busy || !ready} onClick={startGame}>
             {ready ? "O'yinni boshlash" : "Yana bir o'yinchi kerak"}
           </Button>
         )}
-        {!isQuick && room.owner_id !== me?.id && (
+        {!isQuick && !canStart && (
           <p className="py-3 text-center text-muted">Xona egasi o'yinni boshlashini kuting.</p>
         )}
         <button type="button" disabled={busy} onClick={leaveRoom} className="min-h-12 font-semibold text-muted">

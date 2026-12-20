@@ -11,10 +11,11 @@ from pydantic import SecretStr
 from sqlalchemy import URL
 
 from api.helpers import Player, sign_in
+from app import main
 from app.config import ApiSettings
 from app.database import Sessions
 from app.main import create_app
-from app.realtime import changes, clock
+from app.realtime import changes, clock, notices
 
 
 def make_client(sessions: Sessions, bot: Bot) -> AsyncClient:
@@ -61,7 +62,9 @@ async def server(
         "POSTGRES_DB": database_url.database,
     }.items():
         monkeypatch.setenv(name, str(value))
+    monkeypatch.setattr(main, "Bot", lambda token: bot)
     monkeypatch.setattr(clock, "TICK_SECONDS", 0.05)
+    monkeypatch.setattr(notices, "PAUSE_SECONDS", 0.05)
     monkeypatch.setattr(changes, "CHECK_SECONDS", 1)
     monkeypatch.setattr(changes, "RETRY_SECONDS", 0.05)
 
@@ -72,9 +75,13 @@ async def server(
     while not process.started:
         assert not running.done(), "the server did not start"
         await asyncio.sleep(0.01)
-    app.state.bot = bot
     port = process.servers[0].sockets[0].getsockname()[1]
     async with AsyncClient(base_url=f"http://127.0.0.1:{port}") as client:
         yield client
     process.should_exit = True
     await running
+
+
+@pytest.fixture
+async def crowd(concurrent_http: AsyncClient) -> AsyncIterator[list[Player]]:
+    yield [await sign_in(concurrent_http, number) for number in range(1, 7)]

@@ -2,7 +2,7 @@
 
 A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
 
-**Status:** phase 8 of 12. Friends or strangers can play complete games in the Mini App and see each
+**Status:** phase 9 of 12. Friends or strangers can play complete games in the Mini App and see each
 move at once. It is not online yet, so for now it opens only in a browser on the developer's computer.
 
 | Part       | Technology                            |
@@ -52,6 +52,10 @@ Then fill in `.env`:
 
 The "Shikoyatlar" button in the chat and in the Mini App does the same as `/complaint`. The bot can
 write to the admin only after the admin has pressed Start in it.
+
+In a group, only its members can join the room and any of them can start the game. The bot announces in
+the group who joins, when a game starts and who wins. Telegram may hide the member list from the bot; if
+members are refused, make the bot an admin of the group.
 
 ## Database
 

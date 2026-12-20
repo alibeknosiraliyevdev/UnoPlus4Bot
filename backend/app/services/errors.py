@@ -12,6 +12,8 @@ class RoomErrorCode(StrEnum):
     FULL = "room_full"
     NOT_OWNER = "not_room_owner"
     NOT_ENOUGH_PLAYERS = "not_enough_players"
+    NOT_GROUP_MEMBER = "not_group_member"
+    MEMBERSHIP_UNKNOWN = "membership_unknown"
 
 
 class RoomError(Exception):

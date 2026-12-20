@@ -54,6 +54,8 @@ async def watch_room(websocket: WebSocket, room_id: UUID) -> None:
 
     async def read(db: AsyncSession, user_id: int) -> BaseModel:
         room = await get_room(db, room_id, user_id)
+        if room.status is RoomStatus.CLOSED:
+            raise RoomError(RoomErrorCode.CLOSED)
         if room.mode is RoomMode.QUICK and room.status is RoomStatus.OPEN:
             await mark_seen(db, room, user_id)
         return await describe_room(db, bot, room)

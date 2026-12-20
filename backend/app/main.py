@@ -17,6 +17,7 @@ from app.database import create_sessions
 from app.realtime import websocket
 from app.realtime.changes import RoomChanges
 from app.realtime.clock import run_clock
+from app.realtime.notices import run_notices
 
 
 class Health(BaseModel):
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         background = [
             asyncio.create_task(changes.listen(url)),
             asyncio.create_task(run_clock(sessions)),
+            asyncio.create_task(run_notices(sessions, bot)),
         ]
         yield
         for task in background:

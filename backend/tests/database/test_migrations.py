@@ -18,6 +18,7 @@ EXPECTED_TABLES = {
     "user_achievements",
     "room_invitations",
     "complaints",
+    "game_notices",
 }
 
 

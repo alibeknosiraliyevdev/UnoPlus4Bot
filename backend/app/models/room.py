@@ -30,6 +30,8 @@ class GameRoom(TimestampMixin, Base):
         CheckConstraint(
             "(mode = 'group') = (telegram_chat_id IS NOT NULL)", name="chat_only_for_group"
         ),
+        # The clock looks through the open rooms every second.
+        Index("ix_game_rooms_open", "updated_at", postgresql_where=text("status = 'open'")),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

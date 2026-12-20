@@ -1,16 +1,14 @@
 """Messages the bot sends on its own, not as replies."""
 
 import logging
-from collections.abc import Iterable, Sequence
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineKeyboardMarkup
 
 from app.bot import texts
-from app.bot.keyboards import rooms as keyboards
-from app.game_engine import PlayerResult
 from app.models import Complaint, User
+from app.services.rooms import RoomInfo
 
 logger = logging.getLogger(__name__)
 
@@ -35,13 +33,7 @@ async def notify_admin(bot: Bot, admin_id: int | None, complaint: Complaint, use
         await notify(bot, admin_id, texts.complaint(complaint, user))
 
 
-async def notify_game_started(bot: Bot, chat_ids: Iterable[int], link: str) -> None:
-    for chat_id in chat_ids:
-        await notify(bot, chat_id, texts.GAME_STARTED, keyboards.join(link))
-
-
-async def notify_game_finished(
-    bot: Bot, chat_ids: Iterable[int], standings: Sequence[tuple[str, PlayerResult]]
-) -> None:
-    for chat_id in chat_ids:
-        await notify(bot, chat_id, texts.game_finished(standings))
+async def notify_player_joined(bot: Bot, info: RoomInfo, player: User, owner: User) -> None:
+    # In a private chat, the chat ID is the user's Telegram ID.
+    chat_id = info.room.telegram_chat_id or owner.telegram_id
+    await notify(bot, chat_id, texts.player_joined(player, info))

@@ -133,6 +133,34 @@ test("the lobby shows who comes, and follows the owner into the game", async () 
   expect(isWatching("/rooms/room")).toBe(false);
 });
 
+test("anyone in a group room can start the game", async () => {
+  const room = makeRoom({ mode: "group", owner_id: 2 });
+  fakeServer({
+    "GET /rooms": { list: [room] },
+    "GET /rooms/room": room,
+    "WATCH /rooms/room": room,
+    "POST /rooms/room/start": makeGame(),
+    "WATCH /games/game": makeGame(),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /Guruh: Ali, Vali/ }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "O'yinni boshlash" }));
+
+  expect(await screen.findByText("Navbat sizda")).toBeTruthy();
+});
+
+test("an outsider learns that the room belongs to a group", async () => {
+  openInTelegram("ABCD2345");
+  fakeServer({
+    "GET /rooms/by-code/ABCD2345": { id: "room" },
+    "POST /rooms/room/join": failure(403, "not_group_member"),
+  });
+  render(<App />);
+
+  expect(await screen.findByText(/faqat guruh a'zolari uchun/)).toBeTruthy();
+});
+
 // Quick play
 
 const quickRoom = (changes = {}) => makeRoom({ mode: "quick", ...changes });

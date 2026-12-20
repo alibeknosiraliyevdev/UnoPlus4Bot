@@ -1,6 +1,6 @@
 # Architecture
 
-Status: phase 8. Sections marked *planned* describe the target, not existing code.
+Status: phase 9. Sections marked *planned* describe the target, not existing code.
 
 ## Starting point
 
@@ -115,8 +115,23 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
 - Row locks (and an advisory lock per group) make simultaneous commands take turns, so a room cannot
   overfill and a group cannot get two rooms.
 - Data is committed before the bot replies, so a user never gets a link to a room that was not saved.
-- The functions that announce the start and the result of a game exist, but nothing calls them until
-  phase 9.
+- A group's room is only for members of the group. Telegram is asked once, when someone takes a seat,
+  and without a clear answer the seat is refused. Telegram promises an answer about other people only to
+  bots that are admins of the group.
+- In a private room the owner starts the game. In a group any seated player can, because the person who
+  opened the room may be away.
+- An open room in which nothing happens for 12 hours closes. Otherwise the next day's game would begin
+  with people who sat down the day before.
+- When a group becomes a supergroup, Telegram changes its ID, and its rooms move along.
+
+### Messages about games
+
+- The transaction that starts or ends a game leaves a row in `game_notices`. An API process deletes the
+  row and then sends the messages, so nobody gets a message twice; if the process dies in between, that
+  message is lost.
+- Group games are announced in the group. In private rooms each player gets a message, except the one who
+  started the game. Quick games are not announced.
+- Whoever joins is announced to the group, or to the owner of a private room.
 
 ## Directory structure
 
@@ -142,7 +157,7 @@ backend/
     api/v1/            * routes
     schemas/           * request and response bodies
     services/          * business logic shared by the bot and the API
-    realtime/          * WebSockets and the clock
+    realtime/          * WebSockets, the clock and messages about games
   scripts/dev_db.py    * local database without Docker
   scripts/dev_login.py * sign-in links for a normal browser
   tests/               * backend tests
@@ -175,6 +190,7 @@ erDiagram
     game_rooms ||--o{ games : hosts
     games ||--o{ game_results : produces
     games ||--o{ game_history : logs
+    games ||--o{ game_notices : "waits to announce"
 
     users {
         bigint id PK
@@ -246,6 +262,10 @@ erDiagram
         jsonb payload
         timestamptz created_at
     }
+    game_notices {
+        bigint id PK
+        uuid game_id FK
+    }
     complaints {
         bigint id PK
         bigint user_id FK
@@ -298,7 +318,7 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 | Long polling allows one running instance per token, so a developer's bot and the production bot would conflict. | Use a separate test bot for development. |
 | Telegram opens Mini Apps only over HTTPS. | Develop in a normal browser with `scripts.dev_login`. Railway provides HTTPS in production. |
 | Launch buttons differ: `web_app` inline buttons work only in private chats. | Use direct links with `startapp` in groups. |
-| A direct link can be forwarded outside its group. | Decide in phase 9 whether group rooms check membership. |
+| A direct link can be forwarded outside its group. | The bot checks membership before giving a seat. |
 | The bot cannot message a user who has never started it. | Treat notifications as optional and show everything in the Mini App too. |
 | Simultaneous or repeated requests could corrupt a game. | Per-game lock, action IDs and state versions. |
 | A restart could end active games. | All state is in PostgreSQL, and the app connects again by itself. |
@@ -308,6 +328,7 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 ## Decided
 
 - A game is one round.
+- Only members of a Telegram group can join its room.
 - A player who leaves is removed from the game, and the last one remaining wins.
 - A decision has 30 seconds. Then the player draws one card and loses the turn.
 - A player who misses three turns in a row is out, as if they had left.

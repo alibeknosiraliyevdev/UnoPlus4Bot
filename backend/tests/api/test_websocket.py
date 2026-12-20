@@ -16,7 +16,7 @@ from websockets.exceptions import ConnectionClosed
 
 from api.helpers import Player, open_room, sign_in, start_game
 from app.database import Sessions
-from app.models import Game
+from app.models import Game, GameRoom
 from app.realtime import websocket
 from app.services.rooms import join_room
 
@@ -149,6 +149,19 @@ async def test_outsiders_are_refused(people: list[Player]) -> None:
     ]:
         async with watch(stranger, path) as socket:
             assert await socket.closed() == (4404, code)
+
+
+async def test_closed_rooms_cannot_be_watched(
+    people: list[Player], committed_sessions: Sessions
+) -> None:
+    room = await open_room(people[0])
+    async with watch(people[0], f"/rooms/{room['id']}") as socket:
+        await socket.until(lambda _: True)
+        async with committed_sessions.begin() as db:
+            long_ago = datetime(2026, 1, 1, tzinfo=UTC)
+            await db.execute(update(GameRoom).values(updated_at=long_ago))
+
+        assert await socket.closed() == (4409, "room_closed")
 
 
 async def test_talking_to_the_server_ends_the_connection(people: list[Player]) -> None:

@@ -28,6 +28,7 @@ def create_dispatcher(sessions: Sessions, admin_id: int | None) -> Dispatcher:
         router = module.create_router()
         router.message.middleware(RegisterUser())
         dispatcher.include_router(router)
+    dispatcher.include_router(rooms.create_service_router())
     dispatcher.errors.register(errors.handle_error)
     return dispatcher
 

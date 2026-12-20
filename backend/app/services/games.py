@@ -16,6 +16,7 @@ from app.game_engine import MIN_PLAYERS, TURN_SECONDS, Event, Phase, UnoGame
 from app.models import (
     Game,
     GameHistory,
+    GameNotice,
     GameResult,
     GameRoom,
     GameStatus,
@@ -46,8 +47,9 @@ async def start_game(db: AsyncSession, room_id: UUID, user_id: int) -> GameState
     players = [user.id for _, user in await queries.get_members(db, room)] if room else []
     if room is None or user_id not in players:
         raise RoomError(RoomErrorCode.NOT_FOUND)
-    # Quick games start by themselves.
-    if room.owner_id != user_id or room.mode is RoomMode.QUICK:
+    # Quick games start by themselves. In a group anyone may start, because the person who opened
+    # the room may be away.
+    if room.mode is RoomMode.QUICK or (room.mode is RoomMode.PRIVATE and room.owner_id != user_id):
         raise RoomError(RoomErrorCode.NOT_OWNER)
     if room.status is not RoomStatus.OPEN:
         raise RoomError(RoomErrorCode.PLAYING)
@@ -79,6 +81,7 @@ async def _deal(
     db.add(game)
     await db.flush()
     _log(db, game, "start", events, user_id=user_id)
+    _leave_notice(db, game, room)
     await db.flush()
     await queries.announce(db, room)
     return GameState(game, engine)
@@ -177,6 +180,7 @@ async def _abort(db: AsyncSession, game: Game, room: GameRoom) -> None:
     game.decision_deadline = None
     game.snapshot_version += 1
     _free_room(room)
+    _leave_notice(db, game, room)
     _log(db, game, "abort", [])
     await db.flush()
     await queries.announce(db, room)
@@ -248,6 +252,7 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
     _free_room(room)
+    _leave_notice(db, game, room)
     # In order of ID: two games ending at once then lock shared players in the same order.
     for result in sorted(state.engine.results(), key=lambda result: result.player):
         db.add(
@@ -267,6 +272,12 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
                 total_score=UserStatistics.total_score + result.score,
             )
         )
+
+
+def _leave_notice(db: AsyncSession, game: Game, room: GameRoom) -> None:
+    """Have the bot write to the players. In quick games they are strangers and already present."""
+    if room.mode is not RoomMode.QUICK:
+        db.add(GameNotice(game_id=game.id))
 
 
 def _free_room(room: GameRoom) -> None:

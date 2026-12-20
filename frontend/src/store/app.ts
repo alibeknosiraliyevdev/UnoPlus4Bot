@@ -62,7 +62,7 @@ export const useApp = create<AppState>()((set, get) => {
     }
   }
 
-  function watchState<T>(path: string, show: (state: T) => void, refusal?: string): () => void {
+  function watchState<T>(path: string, show: (state: T) => void): () => void {
     return watch<T>(path, {
       onState(state) {
         set({ offline: false });
@@ -71,7 +71,7 @@ export const useApp = create<AppState>()((set, get) => {
       onLost: () => set({ offline: true }),
       onRefused(error) {
         get().go({ name: "home" });
-        if (!leaving) set({ message: refusal ?? errorText(error) });
+        if (!leaving) set({ message: errorText(error) });
       },
     });
   }
@@ -128,7 +128,7 @@ export const useApp = create<AppState>()((set, get) => {
       await perform(async () => showRoom(await open()));
     },
 
-    watchRoom: (id) => watchState(`/rooms/${id}`, showRoom, "Siz endi bu xonada emassiz."),
+    watchRoom: (id) => watchState(`/rooms/${id}`, showRoom),
 
     async startGame() {
       const { room } = get();

@@ -16,6 +16,7 @@ _ROOM_STATUS = {
     RoomErrorCode.NOT_FOUND: 404,
     RoomErrorCode.GAME_NOT_FOUND: 404,
     RoomErrorCode.NOT_OWNER: 403,
+    RoomErrorCode.NOT_GROUP_MEMBER: 403,
 }
 
 

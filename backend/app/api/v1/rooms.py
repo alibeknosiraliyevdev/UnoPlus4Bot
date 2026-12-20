@@ -1,12 +1,14 @@
 from uuid import UUID
 
 from aiogram import Bot
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import CurrentUser, Db, TelegramBot
 from app.api.v1.games import describe_game
 from app.bot.services.links import invitation_link
+from app.bot.services.membership import join_by_code
+from app.bot.services.notifications import notify_player_joined
 from app.models import GameRoom, User
 from app.repositories import rooms as queries
 from app.schemas.games import GameOut, seconds_until
@@ -88,11 +90,20 @@ async def get_room(room_id: UUID, user: CurrentUser, db: Db, bot: TelegramBot) -
 
 @router.post("/{room_id}/join")
 async def join_room(
-    room_id: UUID, body: JoinRoom, user: CurrentUser, db: Db, bot: TelegramBot
+    room_id: UUID,
+    body: JoinRoom,
+    user: CurrentUser,
+    db: Db,
+    bot: TelegramBot,
+    background: BackgroundTasks,
 ) -> Room:
-    info = await rooms.join_room(db, user.id, body.code)
+    """Take a seat. Rooms of a Telegram group are only for its members."""
+    info = await join_by_code(db, bot, user, body.code)
     if info.room.id != room_id:
         raise RoomError(RoomErrorCode.NOT_FOUND)  # also undoes the join
+    if info.is_new:
+        owner = await db.get_one(User, info.room.owner_id)
+        background.add_task(notify_player_joined, bot, info, user, owner)
     return await describe_room(db, bot, info.room)
 
 
@@ -104,5 +115,5 @@ async def leave_room(room_id: UUID, user: CurrentUser, db: Db) -> None:
 
 @router.post("/{room_id}/start")
 async def start(room_id: UUID, user: CurrentUser, db: Db) -> GameOut:
-    """Start a game with everyone in the room. Only the owner can do this."""
+    """Start a game with everyone in the room. In private rooms only the owner can do this."""
     return await describe_game(db, await start_game(db, room_id, user.id), user.id)

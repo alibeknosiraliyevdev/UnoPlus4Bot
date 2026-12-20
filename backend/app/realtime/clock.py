@@ -16,7 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import Sessions
 from app.repositories import rooms as queries
 from app.services.games import start_quick_game
-from app.services.rooms import MAX_ABSENCE, end_turn, remove_absent
+from app.services.rooms import (
+    MAX_ABSENCE,
+    MAX_ROOM_IDLE,
+    close_idle_room,
+    end_turn,
+    remove_absent,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +45,14 @@ async def tick(sessions: Sessions) -> None:
         games = await queries.find_expired_games(db, now)
         absent = await queries.find_absent_players(db, now - MAX_ABSENCE)
         due = await queries.find_due_quick_rooms(db, now)
+        idle = await queries.find_idle_rooms(db, now - MAX_ROOM_IDLE)
 
     jobs: list[Callable[[AsyncSession], Awaitable[None]]] = [
         *(partial(end_turn, game_id=game_id) for game_id in games),
         # Before starting games, so that nobody plays against someone who is gone.
         *(partial(remove_absent, room_id=p.room_id, user_id=p.user_id) for p in absent),
         *(partial(start_quick_game, room_id=room_id) for room_id in due),
+        *(partial(close_idle_room, room_id=room_id) for room_id in idle),
     ]
     for job in jobs:
         try:

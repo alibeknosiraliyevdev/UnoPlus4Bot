@@ -76,6 +76,15 @@ class GameResult(Base):
     score: Mapped[int] = mapped_column(server_default="0")
 
 
+class GameNotice(Base):
+    """A game whose start or end the bot still has to tell the players about."""
+
+    __tablename__ = "game_notices"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    game_id: Mapped[UUID] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
+
+
 class GameHistory(Base):
     """Log of a game: one row for each change of its state, with the events it caused."""
 

@@ -1,7 +1,6 @@
 """What happens without anyone asking, and quick play, which depends on it."""
 
 import asyncio
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -297,11 +296,6 @@ async def test_people_who_closed_the_app_lose_their_seat(
     assert (state["status"], state["starts_in"], state["owner_id"]) == ("open", None, present.id)
     # Rooms with friends may wait for as long as they like.
     assert (await gone.get(f"/rooms/{private['id']}")).status_code == 200
-
-
-@pytest.fixture
-async def crowd(concurrent_http: AsyncClient) -> AsyncIterator[list[Player]]:
-    yield [await sign_in(concurrent_http, number) for number in range(1, 7)]
 
 
 async def test_simultaneous_quick_plays_share_a_room(crowd: list[Player]) -> None:

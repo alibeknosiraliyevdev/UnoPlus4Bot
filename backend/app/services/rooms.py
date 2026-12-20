@@ -22,6 +22,9 @@ CODE_LENGTH = 8
 QUICK_START_DELAY = timedelta(seconds=15)
 # Longer than the pause between two updates of an open connection, each of which marks the player.
 MAX_ABSENCE = timedelta(seconds=25)
+# An open room in which nothing happens for this long is closed, so that the next game does not
+# begin with people who sat down the day before.
+MAX_ROOM_IDLE = timedelta(hours=12)
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +106,22 @@ async def find_room(db: AsyncSession, code: str) -> GameRoom:
     if room is None:
         raise RoomError(RoomErrorCode.NOT_FOUND)
     return room
+
+
+async def is_seated(db: AsyncSession, room: GameRoom, user_id: int) -> bool:
+    return await _find_member(db, room, user_id) is not None
+
+
+async def close_idle_room(db: AsyncSession, room_id: UUID) -> None:
+    room = await queries.lock_room(db, room_id)
+    if (
+        room
+        and room.status is RoomStatus.OPEN
+        and room.updated_at < datetime.now(UTC) - MAX_ROOM_IDLE
+    ):
+        room.status = RoomStatus.CLOSED
+        await db.flush()
+        await queries.announce(db, room)
 
 
 async def get_room(db: AsyncSession, room_id: UUID, user_id: int) -> GameRoom:

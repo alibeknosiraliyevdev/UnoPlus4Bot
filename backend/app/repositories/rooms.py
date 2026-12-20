@@ -26,6 +26,7 @@ _QUICK_PLAY_LOCK = 0
 
 async def announce(db: AsyncSession, room: GameRoom) -> None:
     """Tell the connected players that their room or game changed, once this is committed."""
+    await db.execute(update(GameRoom).where(GameRoom.id == room.id).values(updated_at=func.now()))
     await db.execute(select(func.pg_notify(CHANGES_CHANNEL, str(room.id))))
 
 
@@ -116,6 +117,21 @@ async def find_absent_players(db: AsyncSession, unseen_since: datetime) -> Seque
         )
     )
     return (await db.scalars(query)).all()
+
+
+async def find_idle_rooms(db: AsyncSession, unchanged_since: datetime) -> Sequence[UUID]:
+    query = select(GameRoom.id).where(
+        GameRoom.status == RoomStatus.OPEN, GameRoom.updated_at < unchanged_since
+    )
+    return (await db.scalars(query)).all()
+
+
+async def move_group_rooms(db: AsyncSession, old_chat_id: int, new_chat_id: int) -> None:
+    await db.execute(
+        update(GameRoom)
+        .where(GameRoom.telegram_chat_id == old_chat_id)
+        .values(telegram_chat_id=new_chat_id)
+    )
 
 
 async def mark_seen(db: AsyncSession, room: GameRoom, user_id: int) -> None:

@@ -22,10 +22,13 @@ export function cardName(card: Card): string {
 }
 
 const ERRORS: Record<string, string> = {
-  room_not_found: "Xona topilmadi. Kodni tekshiring.",
+  room_not_found: "Xona topilmadi yoki siz endi bu xonada emassiz.",
   room_closed: "Bu xona yopilgan.",
   room_playing: "Bu xonada o'yin allaqachon boshlangan.",
   room_full: "Bu xonada bo'sh joy qolmagan.",
+  not_group_member: "Bu xona faqat guruh a'zolari uchun. Avval guruhga qo'shiling.",
+  membership_unknown:
+    "Guruh a'zosi ekaningizni tekshirib bo'lmadi. Keyinroq urinib ko'ring yoki guruh egasi botni admin qilsin.",
   not_room_owner: "O'yinni faqat xona egasi boshlaydi.",
   not_enough_players: "Boshlash uchun kamida 2 o'yinchi kerak.",
   game_not_found:

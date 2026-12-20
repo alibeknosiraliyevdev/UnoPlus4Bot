@@ -3,8 +3,7 @@
 from collections.abc import Sequence
 from datetime import timedelta, timezone
 
-from app.game_engine import PlayerResult
-from app.models import Complaint, User, UserStatistics
+from app.models import Complaint, GameResult, RoomStatus, User, UserStatistics
 from app.services.complaints import MAX_COMPLAINT_LENGTH
 from app.services.errors import RoomErrorCode
 from app.services.rooms import RoomInfo
@@ -33,10 +32,12 @@ HELP = (
 ANONYMOUS = "Anonim admin o'ynay olmaydi. Iltimos, o'z nomingizdan yozing."
 ERROR = "Xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring."
 NO_LEADERS = "Hali hech kim o'yinni tugatmagan. Birinchi bo'ling!"
-GAME_STARTED = "O'yin boshlandi! Omad!"
+GAME_ABORTED = "O'yin to'xtatildi, chunki hech kim yurmadi."
 INVITATION = "Men bilan UNO o'ynang!"
 SHARE_BUTTON = "Do'stlarni taklif qilish"
 JOIN_BUTTON = "O'yinga qo'shilish"
+PLAY_BUTTON = "O'yinni ochish"
+PLAY_AGAIN_BUTTON = "Yana o'ynash"
 
 COMPLAINT_BUTTON = "Shikoyatlar"
 CANCEL_BUTTON = "Bekor qilish"
@@ -55,6 +56,13 @@ JOIN_ERRORS = {
     RoomErrorCode.CLOSED: "Bu xona yopilgan.",
     RoomErrorCode.PLAYING: "Bu xonada o'yin allaqachon boshlangan.",
     RoomErrorCode.FULL: "Bu xonada bo'sh joy qolmagan.",
+    RoomErrorCode.NOT_GROUP_MEMBER: (
+        "Bu xona faqat guruh a'zolari uchun. Avval guruhga qo'shiling."
+    ),
+    RoomErrorCode.MEMBERSHIP_UNKNOWN: (
+        "Guruh a'zosi ekaningizni tekshirib bo'lmadi. Birozdan keyin qayta urinib ko'ring. "
+        "Yordam bermasa, guruh egasi botni admin qilsin."
+    ),
 }
 
 
@@ -70,7 +78,13 @@ def private_room(info: RoomInfo, link: str) -> str:
 
 
 def group_room(info: RoomInfo) -> str:
+    if info.room.status is RoomStatus.PLAYING:
+        return f"Hozir o'yin ketmoqda. {_players(info)}"
     return f"UNO xonasi ochiq. Kodi: {info.code}\n{_players(info)}"
+
+
+def game_started(players: Sequence[User]) -> str:
+    return f"O'yin boshlandi! Omad!\nO'ynayotganlar: {', '.join(p.first_name for p in players)}"
 
 
 def joined(info: RoomInfo, is_new: bool) -> str:
@@ -112,8 +126,10 @@ def complaint(complaint: Complaint, user: User) -> str:
     )
 
 
-def game_finished(standings: Sequence[tuple[str, PlayerResult]]) -> str:
-    """`standings` pairs each player's name with their result, winner first."""
+def game_finished(standings: Sequence[tuple[User, GameResult]]) -> str:
+    """`standings` has the winner first."""
     winner, result = standings[0]
-    lines = [f"{r.placement}. {name}" for name, r in standings]
-    return "\n".join([f"O'yin tugadi! G'olib: {winner} (+{result.score} ochko)", "", *lines])
+    lines = [f"{r.placement}. {user.first_name}" for user, r in standings]
+    return "\n".join(
+        [f"O'yin tugadi! G'olib: {winner.first_name} (+{result.score} ochko)", "", *lines]
+    )

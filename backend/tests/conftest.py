@@ -8,9 +8,9 @@ from uuid import uuid4
 import pytest
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
-from aiogram.exceptions import TelegramForbiddenError
-from aiogram.methods import GetMe, SendMessage, SetMyCommands, TelegramMethod
-from aiogram.types import BotFullInfo, Chat, Message
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.methods import GetChatMember, GetMe, SendMessage, SetMyCommands, TelegramMethod
+from aiogram.types import BotFullInfo, Chat, ChatMember, ChatMemberMember, Message, User
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import URL, NullPool, text
@@ -61,6 +61,8 @@ class FakeTelegram(BaseSession):
         self.commands: list[str] = []
         self.blocked_by: set[int] = set()
         self.has_main_web_app = False
+        # People Telegram answers about; everyone else is an ordinary member of every group.
+        self.group_members: dict[int, ChatMember | str] = {}
 
     async def make_request(
         self,
@@ -91,6 +93,12 @@ class FakeTelegram(BaseSession):
             case SetMyCommands():
                 self.commands = [command.command for command in method.commands]
                 return True
+            case GetChatMember():
+                member = self.group_members.get(method.user_id)
+                if isinstance(member, str):
+                    raise TelegramBadRequest(method, f"Bad Request: {member}")
+                user = User(id=method.user_id, is_bot=False, first_name="User")
+                return member or ChatMemberMember(user=user)
             case SendMessage():
                 assert isinstance(method.chat_id, int)
                 if method.chat_id in self.blocked_by:

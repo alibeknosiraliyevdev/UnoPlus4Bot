@@ -78,6 +78,41 @@ def test_database_url_needs_only_a_password(monkeypatch: pytest.MonkeyPatch) -> 
     assert str(url) == "postgresql+asyncpg://uno:***@127.0.0.1:5433/uno"
 
 
+def test_hosting_gives_one_database_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://me:p%40ss@db.internal:5432/railway")
+
+    settings = DatabaseSettings()
+
+    assert str(settings.url) == "postgresql+asyncpg://me:***@db.internal:5432/railway"
+    assert settings.url.password == "p@ss"
+    assert "p%40ss" not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "url"),
+    [
+        ("WEB_APP_URL", "", None),
+        ("WEB_APP_URL", "https://uno.example.com/", "https://uno.example.com/"),
+        ("RAILWAY_PUBLIC_DOMAIN", "uno.up.railway.app", "https://uno.up.railway.app"),
+    ],
+)
+def test_mini_app_address(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str, url: str | None
+) -> None:
+    monkeypatch.setenv("BOT_TOKEN", FAKE_TOKEN)
+    monkeypatch.setenv(name, value)
+
+    assert Settings().web_app_url == url
+
+
+def test_mini_app_address_must_be_secure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BOT_TOKEN", FAKE_TOKEN)
+    monkeypatch.setenv("WEB_APP_URL", "http://uno.example.com")
+
+    with pytest.raises(ValidationError, match="only https"):
+        Settings()
+
+
 def test_database_password_is_required() -> None:
     with pytest.raises(ValidationError, match="password"):
         DatabaseSettings()

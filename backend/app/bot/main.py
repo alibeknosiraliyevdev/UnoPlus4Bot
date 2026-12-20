@@ -4,9 +4,10 @@ import asyncio
 import contextlib
 import logging
 import sys
+from typing import Never
 
 from aiogram import Bot, Dispatcher
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -19,9 +20,13 @@ from app.database import Sessions, create_sessions
 
 logger = logging.getLogger(__name__)
 
+RETRY_SECONDS = 5
 
-def create_dispatcher(sessions: Sessions, admin_id: int | None) -> Dispatcher:
-    dispatcher = Dispatcher(sessions=sessions, admin_id=admin_id)
+
+def create_dispatcher(
+    sessions: Sessions, admin_id: int | None, web_app_url: str | None = None
+) -> Dispatcher:
+    dispatcher = Dispatcher(sessions=sessions, admin_id=admin_id, web_app_url=web_app_url)
     # Complaints come first, to notice when someone stops writing one.
     # Invitations in `rooms` must be checked before the plain /start in `common`.
     for module in (complaints, rooms, statistics, common):
@@ -33,8 +38,34 @@ def create_dispatcher(sessions: Sessions, admin_id: int | None) -> Dispatcher:
     return dispatcher
 
 
+async def receive_updates(
+    bot: Bot, sessions: Sessions, settings: Settings, *, handle_signals: bool = True
+) -> None:
+    """Long polling until stopped."""
+    await bot.set_my_commands(
+        [BotCommand(command=name, description=d) for name, d in texts.COMMANDS.items()]
+    )
+    if settings.web_app_url:
+        # The button next to the text field in private chats.
+        app = WebAppInfo(url=settings.web_app_url)
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text=texts.MENU_BUTTON, web_app=app)
+        )
+    dispatcher = create_dispatcher(sessions, settings.admin_id, settings.web_app_url)
+    await dispatcher.start_polling(bot, handle_signals=handle_signals, close_bot_session=False)
+
+
+async def keep_receiving_updates(bot: Bot, sessions: Sessions, settings: Settings) -> Never:
+    """For a process that does more than this: survive failures and leave signals alone."""
+    while True:
+        try:
+            await receive_updates(bot, sessions, settings, handle_signals=False)
+        except Exception:
+            logger.exception("The bot stopped and will start again")
+        await asyncio.sleep(RETRY_SECONDS)
+
+
 async def run(settings: Settings, database: DatabaseSettings) -> int:
-    """Receive updates by long polling until stopped."""
     engine = create_async_engine(database.url)
     try:
         try:
@@ -43,12 +74,8 @@ async def run(settings: Settings, database: DatabaseSettings) -> int:
         except OSError:
             logger.error("Database is not reachable. Run: python -m scripts.dev_db start")
             return 1
-        dispatcher = create_dispatcher(create_sessions(engine), settings.admin_id)
         async with Bot(token=settings.bot_token.get_secret_value()) as bot:
-            await bot.set_my_commands(
-                [BotCommand(command=name, description=d) for name, d in texts.COMMANDS.items()]
-            )
-            await dispatcher.start_polling(bot)
+            await receive_updates(bot, create_sessions(engine), settings)
     finally:
         await engine.dispose()
     return 0
@@ -61,10 +88,7 @@ def main() -> int:
         print(f"Invalid configuration, see .env.example.\n{error}", file=sys.stderr)
         return 1
 
-    logging.basicConfig(
-        level=settings.log_level,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    settings.configure_logging()
     with contextlib.suppress(KeyboardInterrupt):
         return asyncio.run(run(settings, database))
     return 0

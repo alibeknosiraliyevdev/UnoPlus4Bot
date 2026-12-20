@@ -1,0 +1,2 @@
+# Railway finds the Python project by this file. The packages are listed in backend/.
+-r backend/requirements.txt

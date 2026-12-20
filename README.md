@@ -2,8 +2,9 @@
 
 A platform for playing UNO with friends in Telegram: a bot, a Mini App and a game server.
 
-**Status:** phase 9 of 12. Friends or strangers can play complete games in the Mini App and see each
-move at once. It is not online yet, so for now it opens only in a browser on the developer's computer.
+**Status:** phase 9 of 12, and ready to be put online on Railway. Friends or strangers can play complete
+games in the Mini App and see each move at once. Security testing and limits on the number of requests
+(phase 11) are still to come.
 
 | Part       | Technology                            |
 | ---------- | ------------------------------------- |
@@ -111,6 +112,43 @@ cd frontend
 npm test
 npm run build
 ```
+
+## Deployment
+
+Production runs on [Railway](https://railway.com): a PostgreSQL database and one service, `app`, in which
+a single process serves the API and the Mini App and receives the bot's messages. Every push to `main`
+builds and starts a new version. The old version keeps running if the build, a migration or the check of
+`/health` fails.
+
+`railpack.json` says how to build and start the service, and `.railway/railway.ts` describes the project.
+
+1. Stop the bot on your computer. Telegram lets only one process use a token.
+2. Create the project (the Railway command line tool asks you to sign in with a browser):
+
+   ```powershell
+   npm install --global @railway/cli
+   npm --prefix .railway install
+   railway login
+   railway init --name uno
+   railway config apply
+   ```
+
+   Railway needs access to the GitHub repository. If it asks, allow it in the browser.
+3. On Railway, open `app`, then Variables, and enter `BOT_TOKEN` and `ADMIN_ID`. The first start fails
+   without the token.
+4. In Settings, Networking, choose Generate Domain. Deploy again, so that the bot learns the address.
+5. In @BotFather, open the bot's settings and set the main Mini App to `https://<the domain>`. Then restart
+   `app`. From now on invitation links open the Mini App directly.
+
+Settings that only production uses:
+
+| Variable       | Meaning                                                                          |
+| -------------- | -------------------------------------------------------------------------------- |
+| `DATABASE_URL` | Address of the database. Replaces the `POSTGRES_*` values                        |
+| `RUN_BOT`      | `true`: the API process also receives the bot's messages                         |
+| `WEB_APP_URL`  | Address of the Mini App, if it is not the domain given by Railway                |
+
+Keep the number of replicas at 1, because each one would run the bot.
 
 ## License
 

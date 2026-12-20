@@ -9,8 +9,23 @@ import pytest
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
-from aiogram.methods import GetChatMember, GetMe, SendMessage, SetMyCommands, TelegramMethod
-from aiogram.types import BotFullInfo, Chat, ChatMember, ChatMemberMember, Message, User
+from aiogram.methods import (
+    GetChatMember,
+    GetMe,
+    SendMessage,
+    SetChatMenuButton,
+    SetMyCommands,
+    TelegramMethod,
+)
+from aiogram.types import (
+    BotFullInfo,
+    Chat,
+    ChatMember,
+    ChatMemberMember,
+    MenuButtonUnion,
+    Message,
+    User,
+)
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import URL, NullPool, text
@@ -39,8 +54,12 @@ def env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         "ADMIN_ID",
         "JWT_SECRET",
         "LOG_LEVEL",
+        "RUN_BOT",
+        "WEB_APP_URL",
+        "RAILWAY_PUBLIC_DOMAIN",
         "POSTGRES_PASSWORD",
         "POSTGRES_PORT",
+        "DATABASE_URL",
     ):
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
@@ -59,6 +78,7 @@ class FakeTelegram(BaseSession):
         super().__init__()
         self.sent: list[SendMessage] = []
         self.commands: list[str] = []
+        self.menu_button: MenuButtonUnion | None = None
         self.blocked_by: set[int] = set()
         self.has_main_web_app = False
         # People Telegram answers about; everyone else is an ordinary member of every group.
@@ -92,6 +112,9 @@ class FakeTelegram(BaseSession):
                 )
             case SetMyCommands():
                 self.commands = [command.command for command in method.commands]
+                return True
+            case SetChatMenuButton():
+                self.menu_button = method.menu_button
                 return True
             case GetChatMember():
                 member = self.group_members.get(method.user_id)

@@ -21,7 +21,8 @@ flowchart LR
     PG -->|room changed| API
 ```
 
-- The **bot** and the **API** are separate processes that share one codebase and the same services.
+- The **bot** and the **API** share one codebase and the same services. In development they are separate
+  processes. In production `RUN_BOT` makes the API process run the bot too, which needs one server only.
 - Routes and Telegram handlers translate requests; rules and decisions live in services and the
   engine.
 - The **engine** imports nothing from FastAPI, aiogram, or SQLAlchemy.
@@ -99,6 +100,10 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   silence, the app connects again, at first without telling the player.
 - An action whose answer was lost is sent again with the same `action_id`, so it is applied once.
 - Screens follow the player's Telegram theme. Outside Telegram they follow the system's.
+- In production the API process also serves the built app, so both have one address. Browsers keep the
+  files in `assets/`, whose names change with their content, and ask for the page itself every time.
+- When the bot knows the app's address, it puts a button that opens it next to the text field and under
+  its messages in private chats.
 
 ### Complaints
 
@@ -155,6 +160,7 @@ backend/
     repositories/      * queries
     game_engine/       * rules of UNO, see game-rules.md
     api/v1/            * routes
+    api/mini_app.py    * serves the built Mini App
     schemas/           * request and response bodies
     services/          * business logic shared by the bot and the API
     realtime/          * WebSockets, the clock and messages about games
@@ -171,6 +177,9 @@ frontend/
   src/services/        * API client, Telegram, texts
   src/hooks/  src/types/  src/test/
 docs/architecture.md   * this file
+railpack.json          * how Railway builds and starts the service
+requirements.txt       * lets Railway recognize a Python project
+.railway/railway.ts    * the project on Railway
 ```
 
 ## Database
@@ -315,7 +324,7 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 
 | Risk | Plan |
 | ---- | ---- |
-| Long polling allows one running instance per token, so a developer's bot and the production bot would conflict. | Use a separate test bot for development. |
+| Long polling allows one running instance per token, so a developer's bot and the production bot would conflict. | Use a separate test bot for development, and one replica in production. |
 | Telegram opens Mini Apps only over HTTPS. | Develop in a normal browser with `scripts.dev_login`. Railway provides HTTPS in production. |
 | Launch buttons differ: `web_app` inline buttons work only in private chats. | Use direct links with `startapp` in groups. |
 | A direct link can be forwarded outside its group. | The bot checks membership before giving a seat. |
@@ -335,4 +344,5 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 - PostgreSQL replaces Redis for locks and messages between processes. Redis can be added if there are
   ever more players than that can serve.
 - Local development does not use Docker.
-- Production runs on Railway instead of a VPS with Docker Compose and Nginx.
+- Production runs on Railway instead of a VPS with Docker Compose and Nginx. Its configuration is
+  `.railway/railway.ts`, because Railway stops reading `railway.json` on 2027-01-01.

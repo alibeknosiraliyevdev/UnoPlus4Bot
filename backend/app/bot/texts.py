@@ -37,6 +37,7 @@ INVITATION = "Men bilan UNO o'ynang!"
 SHARE_BUTTON = "Do'stlarni taklif qilish"
 JOIN_BUTTON = "O'yinga qo'shilish"
 PLAY_BUTTON = "O'yinni ochish"
+MENU_BUTTON = "O'ynash"
 PLAY_AGAIN_BUTTON = "Yana o'ynash"
 
 COMPLAINT_BUTTON = "Shikoyatlar"

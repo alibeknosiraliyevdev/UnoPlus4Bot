@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "provider": "python",
+  "packages": { "python": "3.14", "node": "24" },
+  "steps": {
+    "install": {
+      "commands": [
+        "python -m venv /app/.venv",
+        { "path": "/app/.venv/bin" },
+        { "src": "requirements.txt", "dest": "requirements.txt" },
+        { "src": "backend/requirements.txt", "dest": "backend/requirements.txt" },
+        "pip install -r requirements.txt"
+      ]
+    },
+    "build": {
+      "commands": [
+        "npm --prefix frontend ci",
+        "npm --prefix frontend run build",
+        "rm -rf frontend/node_modules"
+      ]
+    }
+  },
+  "deploy": {
+    "startCommand": "uvicorn --app-dir backend app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
+  }
+}

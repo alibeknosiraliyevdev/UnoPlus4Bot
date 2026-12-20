@@ -1,4 +1,5 @@
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from conftest import FAKE_TOKEN
@@ -7,6 +8,7 @@ from httpx2 import AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import event
 from sqlalchemy.orm import Session
+from starlette.websockets import WebSocketDisconnect
 
 from api.helpers import Player, error
 from app.main import create_app
@@ -26,6 +28,31 @@ def test_refuses_a_short_secret(env_file: Path) -> None:
 
     with pytest.raises(ValidationError, match="jwt_secret"), TestClient(create_app()):
         pass
+
+
+def test_serves_the_mini_app(env_file: Path, tmp_path: Path) -> None:
+    env_file.write_text(f"BOT_TOKEN={FAKE_TOKEN}\nPOSTGRES_PASSWORD=x\nJWT_SECRET={'s' * 32}\n")
+    built = tmp_path / "dist"  # next to the .env
+    (built / "assets").mkdir(parents=True)
+    (built / "index.html").write_text("the game")
+    (built / "assets" / "index-1.js").write_text("code")
+
+    with TestClient(create_app(built)) as client:
+        page, script = client.get("/"), client.get("/assets/index-1.js")
+        assert (page.text, page.headers["Cache-Control"]) == ("the game", "no-cache")
+        assert script.text == "code"
+        assert "immutable" in script.headers["Cache-Control"]
+        assert client.get("/health").json() == {"status": "ok"}
+        assert client.get("/api/v1/users/me").status_code == 401
+        assert client.get("/api/nothing").json() == {"error": {"code": "not_found"}}
+        assert client.get("/%2e%2e/.env").status_code == 404
+        with pytest.raises(WebSocketDisconnect), client.websocket_connect("/ws/nothing"):
+            pass
+        with client.websocket_connect(f"/ws/v1/rooms/{uuid4()}") as socket:
+            socket.send_json({"token": "wrong"})
+            with pytest.raises(WebSocketDisconnect) as closed:
+                socket.receive_json()
+            assert closed.value.code == 4401
 
 
 async def test_errors_share_one_format(http: AsyncClient, players: list[Player]) -> None:

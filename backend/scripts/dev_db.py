@@ -41,10 +41,10 @@ def is_running() -> bool:
     return pg_ctl("status") == 0
 
 
-def create(settings: DatabaseSettings) -> None:
+def create(settings: DatabaseSettings, password: str) -> None:
     with tempfile.TemporaryDirectory() as folder:
         password_file = Path(folder) / "password"
-        password_file.write_text(settings.password.get_secret_value(), encoding="utf-8")
+        password_file.write_text(password, encoding="utf-8")
         subprocess.run(
             [
                 find_program("initdb"),
@@ -62,8 +62,11 @@ def create(settings: DatabaseSettings) -> None:
 
 def start() -> None:
     settings = DatabaseSettings()
+    if settings.password is None:
+        sys.exit("Set POSTGRES_PASSWORD in .env first.")
+    password = settings.password.get_secret_value()
     if not (DATA / "PG_VERSION").exists():
-        create(settings)
+        create(settings, password)
     if not is_running():
         log = DATA / "server.log"
         options = f"-p {settings.port} -c listen_addresses=127.0.0.1"
@@ -78,7 +81,7 @@ def start() -> None:
             "--no-password",
             settings.db,
         ],
-        env={**os.environ, "PGPASSWORD": settings.password.get_secret_value(), "LC_ALL": "C"},
+        env={**os.environ, "PGPASSWORD": password, "LC_ALL": "C"},
         capture_output=True,
         text=True,
     )

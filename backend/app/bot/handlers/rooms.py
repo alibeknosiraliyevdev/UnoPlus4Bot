@@ -17,11 +17,14 @@ from app.services import rooms
 from app.services.errors import RoomError
 
 
-async def handle_private_uno(message: Message, bot: Bot, user: User, sessions: Sessions) -> None:
+async def handle_private_uno(
+    message: Message, bot: Bot, user: User, sessions: Sessions, web_app_url: str | None
+) -> None:
     async with sessions.begin() as db:
         info = await rooms.open_private_room(db, user.id)
     link = await invitation_link(bot, info.code)
-    await message.answer(texts.private_room(info, link), reply_markup=keyboards.share(link))
+    keyboard = keyboards.share(link, web_app_url)
+    await message.answer(texts.private_room(info, link), reply_markup=keyboard)
 
 
 async def handle_group_uno(message: Message, bot: Bot, user: User, sessions: Sessions) -> None:
@@ -32,7 +35,12 @@ async def handle_group_uno(message: Message, bot: Bot, user: User, sessions: Ses
 
 
 async def handle_invitation(
-    message: Message, command: CommandObject, bot: Bot, user: User, sessions: Sessions
+    message: Message,
+    command: CommandObject,
+    bot: Bot,
+    user: User,
+    sessions: Sessions,
+    web_app_url: str | None,
 ) -> None:
     """The user followed an invitation link to the chat with the bot."""
     try:
@@ -42,7 +50,8 @@ async def handle_invitation(
     except RoomError as error:
         await message.answer(texts.JOIN_ERRORS[error.code])
         return
-    await message.answer(texts.joined(info, info.is_new))
+    keyboard = keyboards.play(web_app_url)
+    await message.answer(texts.joined(info, info.is_new), reply_markup=keyboard)
     if info.is_new:
         await notify_player_joined(bot, info, user, owner)
 

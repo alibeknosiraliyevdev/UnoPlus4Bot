@@ -1,12 +1,13 @@
 """Application settings, read from environment variables and `.env`."""
 
+import logging
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
 from aiogram.utils.token import TokenValidationError, validate_token
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import URL
+from sqlalchemy import URL, make_url
 
 # The repository root, so the working folder does not matter.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -27,11 +28,30 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     # Telegram ID of the person who receives complaints.
     admin_id: int | None = None
+    # Public HTTPS address of the Mini App. Railway announces its own domain.
+    web_app_url: str | None = Field(
+        None, validation_alias=AliasChoices("WEB_APP_URL", "RAILWAY_PUBLIC_DOMAIN")
+    )
+
+    def configure_logging(self) -> None:
+        logging.basicConfig(
+            level=self.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+        )
 
     @field_validator("admin_id", mode="before")
     @classmethod
     def _allow_no_admin(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("web_app_url")
+    @classmethod
+    def _complete_address(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        address = value if "://" in value else f"https://{value}"
+        if not address.startswith("https://"):
+            raise ValueError("Telegram opens only https:// addresses")
+        return address
 
     @field_validator("bot_token")
     @classmethod
@@ -45,10 +65,15 @@ class Settings(BaseSettings):
 
 class ApiSettings(Settings):
     jwt_secret: SecretStr = Field(min_length=32)
+    # Also receive the bot's updates, so that one process is enough. Only one process may do so.
+    run_bot: bool = False
 
 
 class DatabaseSettings(BaseSettings):
-    """PostgreSQL connection. Separate, so that migrations need no bot token."""
+    """PostgreSQL connection. Separate, so that migrations need no bot token.
+
+    Hosting services give one address in DATABASE_URL, which then replaces the other values.
+    """
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
@@ -61,11 +86,22 @@ class DatabaseSettings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 5433
     user: str = "uno"
-    password: SecretStr
+    password: SecretStr | None = None
     db: str = "uno"
+    database_url: SecretStr | None = Field(None, validation_alias="DATABASE_URL")
+
+    @model_validator(mode="after")
+    def _require_password(self) -> Self:
+        if self.password is None and self.database_url is None:
+            raise ValueError("set POSTGRES_PASSWORD to the database password, or DATABASE_URL")
+        return self
 
     @property
     def url(self) -> URL:
+        if self.database_url:
+            address = make_url(self.database_url.get_secret_value())
+            return address.set(drivername="postgresql+asyncpg")
+        assert self.password
         return URL.create(
             "postgresql+asyncpg",
             username=self.user,

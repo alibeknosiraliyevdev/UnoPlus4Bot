@@ -137,6 +137,23 @@ async def test_links_open_the_mini_app_once_it_exists(
     assert f"https://t.me/TestUnoBot?startapp={find_code(text)}" in text
 
 
+async def test_private_chats_have_a_button_that_opens_the_game(client: Client) -> None:
+    client.dispatcher["web_app_url"] = "https://uno.example.com"
+
+    def buttons() -> list[str | None]:
+        markup = client.telegram.sent[0].reply_markup
+        assert isinstance(markup, InlineKeyboardMarkup)
+        return [app.url if (app := row[0].web_app) else None for row in markup.inline_keyboard]
+
+    [(_, text)] = await client.send(ALI, "/uno")
+    assert buttons() == [None, "https://uno.example.com"]
+    await client.send(VALI, f"/start {find_code(text)}")
+    assert buttons() == ["https://uno.example.com"]
+    # Telegram refuses such buttons in groups.
+    await client.send(ALI, "/uno", group=True)
+    assert buttons() == [None]
+
+
 async def test_unknown_invitation(client: Client) -> None:
     [(_, text)] = await client.send(ALI, "/start NOSUCHCODE")
 

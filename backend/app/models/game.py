@@ -99,6 +99,24 @@ class GameMessage(Base):
     created_at: Mapped[CreatedAt]
 
 
+class RemovalVote(Base):
+    """A player's vote to send away the current player, who has been missing turns.
+
+    It counts only until that player does something. Deleted when the game ends.
+    """
+
+    __tablename__ = "removal_votes"
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    target_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    voter_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    # The `sequence` of the player's last action when the vote was cast; 0 if they had none.
+    last_action: Mapped[int]
+    created_at: Mapped[CreatedAt]
+
+
 class GameHistory(Base):
     """Log of a game: one row for each change of its state, with the events it caused."""
 

@@ -34,7 +34,8 @@ const ERRORS: Record<string, string> = {
   player_not_found: "Bu o'yinchi xonada yo'q.",
   not_enough_players: "Boshlash uchun kamida 2 o'yinchi kerak.",
   game_not_found:
-    "Siz endi bu o'yinda emassiz. Ketma-ket 3 marta yurmagan o'yinchi o'yindan chiqariladi.",
+    "Siz endi bu o'yinda emassiz. Uzoq yurmagan o'yinchi o'yindan chiqariladi: ketma-ket 3 marta yurmasa yoki boshqalar ovoz bersa.",
+  player_still_playing: "Bu o'yinchi o'ynayapti, uni chiqarib bo'lmaydi.",
   game_finished: "O'yin tugagan.",
   game_aborted: "Hech kim yurmagani uchun o'yin to'xtatildi.",
   not_your_turn: "Navbat sizda emas.",

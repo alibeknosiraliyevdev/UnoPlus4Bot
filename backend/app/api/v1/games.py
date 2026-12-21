@@ -15,13 +15,16 @@ from app.schemas.games import (
     GameOut,
     GamePlayerOut,
     PlayCard,
+    RemovalVoteOut,
     ResultOut,
     UnoCallOut,
     seconds_until,
 )
+from app.schemas.rooms import RemovePlayer
 from app.schemas.users import PublicUser
+from app.services import rooms
 from app.services.chat import get_messages, send_message
-from app.services.games import Action, GameState, act, get_game
+from app.services.games import Action, GameState, act, count_removal_votes, get_game
 
 router = APIRouter(prefix="/games/{game_id}", tags=["games"])
 
@@ -61,6 +64,7 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
         uno_pending_player_id=view.uno_pending,
         pending_draw=view.pending_draw,
         last_uno_call=await _last_uno_call(db, state),
+        removal_vote=await _removal_vote(db, state, user_id),
         results=[
             ResultOut(
                 user_id=r.player,
@@ -76,6 +80,18 @@ async def describe_game(db: AsyncSession, state: GameState, user_id: int) -> Gam
             MessageOut(id=m.id, user_id=user.id, name=PublicUser.of(user).name, text=m.text)
             for m, user in await get_messages(db, state.game.id)
         ],
+    )
+
+
+async def _removal_vote(db: AsyncSession, state: GameState, user_id: int) -> RemovalVoteOut | None:
+    count = await count_removal_votes(db, state)
+    if count is None:
+        return None
+    return RemovalVoteOut(
+        user_id=count.target,
+        votes=len(count.voters),
+        needed=count.needed,
+        voted=user_id in count.voters,
     )
 
 
@@ -139,6 +155,16 @@ async def choose_color(game_id: UUID, body: ChooseColor, user: CurrentUser, db: 
 @router.post("/uno")
 async def call_uno(game_id: UUID, body: GameAction, user: CurrentUser, db: Db) -> GameOut:
     return await _act(db, game_id, user, body, UNO_CALL, lambda g: g.call_uno(user.id))
+
+
+@router.post("/remove", status_code=204)
+async def vote_to_remove(game_id: UUID, body: RemovePlayer, user: CurrentUser, db: Db) -> None:
+    """Vote to send away the current player after they have missed a turn.
+
+    When more than half of the others agree, the player is out of the game and the room. Their
+    acting first cancels the votes. The new state comes over the WebSocket.
+    """
+    await rooms.vote_to_remove(db, game_id, user.id, body.user_id)
 
 
 @router.post("/catch")

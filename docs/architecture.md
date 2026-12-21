@@ -222,6 +222,7 @@ erDiagram
     users ||--o{ game_messages : writes
     game_rooms ||--o{ room_messages : "chat while waiting"
     users ||--o{ room_messages : writes
+    games ||--o{ removal_votes : "votes to send away"
 
     users {
         bigint id PK
@@ -379,6 +380,8 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 - A player who leaves is removed from the game. If nobody has won yet, the last one remaining wins.
 - A decision has 30 seconds. Then the player draws one card and loses the turn.
 - A player who misses three turns in a row is out, as if they had left.
+- The others can vote out a player who has missed a turn and is missing another; more than half of
+  them must agree. A vote counts until that player does something.
 - PostgreSQL replaces Redis for locks and messages between processes. Redis can be added if there are
   ever more players than that can serve.
 - Local development does not use Docker.

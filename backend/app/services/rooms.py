@@ -6,13 +6,28 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.game_engine import MIN_PLAYERS
-from app.models import Game, GamePlayer, GameRoom, RoomInvitation, RoomMode, RoomStatus
+from app.models import (
+    Game,
+    GamePlayer,
+    GameRoom,
+    RemovalVote,
+    RoomInvitation,
+    RoomMode,
+    RoomStatus,
+)
 from app.repositories import rooms as queries
 from app.services.errors import RoomError, RoomErrorCode
-from app.services.games import expire_turn, forfeit
+from app.services.games import (
+    check_access,
+    count_removal_votes,
+    expire_turn,
+    forfeit,
+    lock_game,
+)
 
 # No 0, 1, I or O, which are easily confused when someone types the code.
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -186,6 +201,32 @@ async def _give_up_seat(db: AsyncSession, room: GameRoom, member: GamePlayer) ->
     _plan_start(room, len(remaining))
     await db.flush()
     await queries.announce(db, room)
+
+
+async def vote_to_remove(db: AsyncSession, game_id: UUID, voter_id: int, target_id: int) -> None:
+    """Vote to send away the current player, who has missed a turn and is missing another.
+
+    When more than half of the others agree, the player leaves the room, as after missing turns.
+    """
+    state, room = await lock_game(db, game_id)
+    check_access(state, voter_id)
+    count = await count_removal_votes(db, state)
+    if count is None or count.target != target_id or target_id == voter_id:
+        raise RoomError(RoomErrorCode.PLAYER_STILL_PLAYING)
+    vote = insert(RemovalVote).values(
+        game_id=game_id, target_id=target_id, voter_id=voter_id, last_action=count.last_action
+    )
+    await db.execute(
+        vote.on_conflict_do_update(
+            index_elements=["game_id", "target_id", "voter_id"],
+            set_={"last_action": count.last_action, "created_at": func.now()},
+        )
+    )
+    if len(count.voters | {voter_id}) >= count.needed:
+        await leave_room(db, room.id, target_id)
+    else:
+        await db.flush()
+        await queries.announce(db, room)
 
 
 async def end_turn(db: AsyncSession, game_id: UUID) -> None:

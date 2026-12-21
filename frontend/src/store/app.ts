@@ -39,6 +39,8 @@ interface AppState {
   /** After a game: follow the others into the next one, and notice when the room closes. */
   watchReplay(roomId: string): () => void;
   act(action: api.GameAction): Promise<boolean>;
+  /** Vote to send away the current player, who has missed a turn. The result comes as an update. */
+  voteToRemove(userId: number): Promise<void>;
   /** Say something to the other players in the game or the room. Returns what went wrong, if anything. */
   sendMessage(text: string): Promise<string | null>;
   sendComplaint(text: string): Promise<void>;
@@ -187,6 +189,11 @@ export const useApp = create<AppState>()((set, get) => {
       const { screen } = get();
       if (screen.name !== "game") return Promise.resolve(false);
       return perform(async () => showGame(await api.act(screen.gameId, action)));
+    },
+
+    async voteToRemove(userId) {
+      const { screen } = get();
+      if (screen.name === "game") await perform(() => api.voteToRemove(screen.gameId, userId));
     },
 
     // Not through `perform`: writing must not hold up the game.

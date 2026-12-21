@@ -88,6 +88,9 @@ export const leaveRoom = (id: string) => request<void>("POST", `/rooms/${id}/lea
 /** Send a player away from the room. Only the owner can, while no game is on. */
 export const removePlayer = (roomId: string, userId: number) =>
   request<void>("POST", `/rooms/${roomId}/remove`, { user_id: userId });
+/** Vote to send away the current player, who has missed a turn. */
+export const voteToRemove = (gameId: string, userId: number) =>
+  request<void>("POST", `/games/${gameId}/remove`, { user_id: userId });
 export const startGame = (roomId: string) => request<Game>("POST", `/rooms/${roomId}/start`);
 export const sendMessage = (gameId: string, text: string) =>
   request<void>("POST", `/games/${gameId}/messages`, { text });

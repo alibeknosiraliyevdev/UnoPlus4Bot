@@ -14,6 +14,8 @@ class RoomErrorCode(StrEnum):
     # The owner removed this user from the room.
     REMOVED = "removed_from_room"
     PLAYER_NOT_FOUND = "player_not_found"
+    # Only the current player, after missing a turn, can be voted out.
+    PLAYER_STILL_PLAYING = "player_still_playing"
     NOT_ENOUGH_PLAYERS = "not_enough_players"
     NOT_GROUP_MEMBER = "not_group_member"
     MEMBERSHIP_UNKNOWN = "membership_unknown"

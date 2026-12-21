@@ -2,7 +2,15 @@
 
 from app.models.base import Base
 from app.models.complaint import Complaint
-from app.models.game import Game, GameHistory, GameMessage, GameNotice, GameResult, GameStatus
+from app.models.game import (
+    Game,
+    GameHistory,
+    GameMessage,
+    GameNotice,
+    GameResult,
+    GameStatus,
+    RemovalVote,
+)
 from app.models.room import (
     GamePlayer,
     GameRoom,
@@ -24,6 +32,7 @@ __all__ = [
     "GameResult",
     "GameRoom",
     "GameStatus",
+    "RemovalVote",
     "RoomInvitation",
     "RoomMessage",
     "RoomMode",

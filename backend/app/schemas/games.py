@@ -51,6 +51,13 @@ class UnoCallOut(BaseModel):
     user_id: int
 
 
+class RemovalVoteOut(BaseModel):
+    user_id: int = Field(description="The current player, who has missed a turn")
+    votes: int
+    needed: int = Field(description="More than half of the others at the table")
+    voted: bool = Field(description="Whether you have voted")
+
+
 class GameOut(BaseModel):
     """The game as one player sees it. Other players' cards are only counted."""
 
@@ -74,6 +81,9 @@ class GameOut(BaseModel):
     )
     last_uno_call: UnoCallOut | None = Field(
         description="The latest UNO call, so that every player can hear it"
+    )
+    removal_vote: RemovalVoteOut | None = Field(
+        description="Set while the others can vote to send away the current player"
     )
     results: list[ResultOut] | None = Field(description="Set once the game is over")
     messages: list[MessageOut] = Field(

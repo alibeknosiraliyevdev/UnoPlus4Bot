@@ -42,8 +42,10 @@ const canReplay = (room: Room | null) =>
   room !== null && room.mode !== "quick" && room.status !== "closed";
 
 export function GameTable() {
-  const { screen, game, room, me, busy, deadline, watchGame, watchReplay, act, sendMessage, go, enterRoom } =
-    useApp();
+  const {
+    screen, game, room, me, busy, deadline, watchGame, watchReplay, act, sendMessage, go, enterRoom,
+    voteToRemove,
+  } = useApp();
   const gameId = screen.name === "game" ? screen.gameId : null;
   useEffect(() => (gameId ? watchGame(gameId) : undefined), [gameId, watchGame]);
   const seconds = useSecondsLeft(deadline);
@@ -94,6 +96,9 @@ export function GameTable() {
     (player) =>
       player.id === game.uno_pending_player_id && player.id !== me.id && myPlace === null,
   );
+
+  const vote = game.removal_vote;
+  const absent = vote && game.players.find((player) => player.id === vote.user_id);
 
   const myBubble = bubbles[me.id];
   const unread = game.messages.filter((m) => m.user_id !== me.id && m.id > lastRead).length;
@@ -195,6 +200,12 @@ export function GameTable() {
             </span>
           )}
         </div>
+        {vote?.user_id === me.id && (
+          <p role="alert" className="text-center font-semibold">
+            Siz navbatni o'tkazib yubordingiz. Yuring, aks holda ovoz bilan chiqarilasiz ({vote.votes}/
+            {vote.needed}).
+          </p>
+        )}
         <div className="flex flex-wrap justify-center gap-2 empty:hidden">
           {/* The same as touching the pile. Without it a playable card looks compulsory. */}
           {isMyTurn && game.phase === "play" && (
@@ -210,6 +221,17 @@ export function GameTable() {
           {canCallUno && (
             <Button className="font-display ring-2 ring-white" disabled={busy} onClick={() => callUno(game.decision)}>
               UNO!
+            </Button>
+          )}
+          {vote && absent && vote.user_id !== me.id && (
+            <Button kind="light" disabled={busy || vote.voted} onClick={() => voteToRemove(vote.user_id)}>
+              {vote.voted ? "Ovoz berdingiz" : (
+                <>
+                  <span className="inline-block max-w-32 truncate align-bottom">{absent.name}</span> o'ynamayapti.
+                  Chiqarish
+                </>
+              )}{" "}
+              {vote.votes}/{vote.needed}
             </Button>
           )}
           {forgetful && (

@@ -23,6 +23,7 @@ from app.models import (
     GameResult,
     GameRoom,
     GameStatus,
+    RemovalVote,
     RoomMode,
     RoomStatus,
     UserStatistics,
@@ -155,14 +156,14 @@ async def expire_turn(db: AsyncSession, game_id: UUID) -> int | None:
     player = state.engine.current_player
     if (
         state.engine.phase is not Phase.CHOOSE_COLOR
-        and await _count_missed_turns(db, game_id, player) + 1 >= MAX_MISSED_TURNS
+        and await count_missed_turns(db, game_id, player) + 1 >= MAX_MISSED_TURNS
     ):
         return player
     await _time_out(db, state, room)
     return None
 
 
-async def _count_missed_turns(db: AsyncSession, game_id: UUID, player: int) -> int:
+async def count_missed_turns(db: AsyncSession, game_id: UUID, player: int) -> int:
     """Turns the player has missed since they last did anything.
 
     Not choosing a color is not counted: when a game begins with it, the same player's turn follows.
@@ -288,8 +289,45 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
 
 
 async def _delete_messages(db: AsyncSession, game: Game) -> None:
-    """What the players wrote to each other is not kept after the game."""
+    """What the players wrote to each other, and how they voted, is not kept after the game."""
     await db.execute(delete(GameMessage).where(GameMessage.game_id == game.id))
+    await db.execute(delete(RemovalVote).where(RemovalVote.game_id == game.id))
+
+
+@dataclass(frozen=True, slots=True)
+class VoteCount:
+    target: int
+    voters: frozenset[int]
+    needed: int
+    last_action: int  # see `RemovalVote.last_action`
+
+
+async def count_removal_votes(db: AsyncSession, state: GameState) -> VoteCount | None:
+    """The vote on sending away the current player, if they have missed a turn.
+
+    More than half of the others at the table have to agree. Votes from before the player's last
+    action do not count.
+    """
+    game, engine = state.game, state.engine
+    if game.status is not GameStatus.ACTIVE:
+        return None
+    target = engine.current_player
+    if await count_missed_turns(db, game.id, target) == 0:
+        return None
+    last_action = await db.scalar(
+        select(func.coalesce(func.max(GameHistory.sequence), 0)).where(
+            GameHistory.game_id == game.id, GameHistory.user_id == target
+        )
+    )
+    voters = await db.scalars(
+        select(RemovalVote.voter_id).where(
+            RemovalVote.game_id == game.id,
+            RemovalVote.target_id == target,
+            RemovalVote.last_action == last_action,
+        )
+    )
+    needed = (len(engine.players) - 1) // 2 + 1
+    return VoteCount(target, frozenset(voters), needed, last_action or 0)
 
 
 def _leave_notice(db: AsyncSession, game: Game, room: GameRoom) -> None:

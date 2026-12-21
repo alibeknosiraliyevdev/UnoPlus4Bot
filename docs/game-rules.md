@@ -48,7 +48,10 @@ Each decision has 30 seconds. After that the game decides:
 | Playing the drawn card | The player keeps it and loses the turn                                    |
 | A color                | The color the player holds most                                           |
 
-Missing three turns in a row counts as leaving. The server decides this, not the engine.
+Missing three turns in a row counts as leaving. The others need not wait that long: once a player has
+missed a turn and their turn comes again, the others can vote to send them away, and when more than half
+of them agree, the player is out as if they had left. Doing anything on the table cancels the votes. The
+server decides all this, not the engine.
 
 The engine has no clock. The caller measures `TURN_SECONDS` and calls `timeout()` only if
 `decision` is still the number it was when the timer started.

@@ -564,7 +564,7 @@ test("a player who missed too many turns is told why they are out", async () => 
 
   cut("/games/game", 4404, "game_not_found");
 
-  expect(await screen.findByText(/Ketma-ket 3 marta yurmagan/)).toBeTruthy();
+  expect(await screen.findByText(/ketma-ket 3 marta yurmasa yoki boshqalar ovoz bersa/)).toBeTruthy();
 });
 
 test("the connection gets a new session when the old one has run out", async () => {
@@ -762,6 +762,31 @@ test("old messages do not pop up, and a late answer does not remove new ones", a
   push("/games/game", makeGame({ messages: [hello, news] }));
   push("/games/game", makeGame({ messages: [hello] }));
   expect(button("Chat, 2 ta yangi xabar")).toBeTruthy();
+});
+
+// Absent players
+
+test("players vote to send away someone who stopped playing", async () => {
+  const vote = { user_id: 2, votes: 0, needed: 2, voted: false };
+  const requests = await openGame(
+    { current_player_id: 2, removal_vote: vote },
+    { "POST /games/game/remove": 204 },
+  );
+
+  fireEvent.click(button(/Vali o'ynamayapti. Chiqarish 0\/2/));
+
+  await waitFor(() => expect(actions(requests)[0]?.body).toEqual({ user_id: 2 }));
+  push("/games/game", makeGame({ version: 2, current_player_id: 2, removal_vote: { ...vote, votes: 1, voted: true } }));
+  expect((button("Ovoz berdingiz 1/2") as HTMLButtonElement).disabled).toBe(true);
+  push("/games/game", makeGame({ version: 3, current_player_id: 2 }));
+  noButton(/Ovoz berdingiz|Chiqarish/);
+});
+
+test("the absent player is warned when they come back", async () => {
+  await openGame({ removal_vote: { user_id: 1, votes: 1, needed: 2, voted: false } });
+
+  expect(screen.getByRole("alert").textContent).toMatch(/ovoz bilan chiqarilasiz \(1\/2\)/);
+  noButton(/Chiqarish/);
 });
 
 // Complaints

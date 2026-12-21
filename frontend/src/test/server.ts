@@ -172,6 +172,7 @@ export function makeGame(changes: Partial<Game> = {}): Game {
     uno_pending_player_id: null,
     pending_draw: 0,
     last_uno_call: null,
+    removal_vote: null,
     results: null,
     messages: [],
     ...changes,

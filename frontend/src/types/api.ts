@@ -68,9 +68,19 @@ export interface Game {
   pending_draw: number;
   /** The latest UNO call, so that every player can hear it. */
   last_uno_call: UnoCall | null;
+  /** Set while the others can vote to send away the current player, who has missed a turn. */
+  removal_vote: RemovalVote | null;
   results: { user_id: number; name: string; placement: number; score: number }[] | null;
   /** The newest ones. A new message does not change `version`. */
   messages: Message[];
+}
+
+export interface RemovalVote {
+  user_id: number;
+  votes: number;
+  /** More than half of the others at the table. */
+  needed: number;
+  voted: boolean;
 }
 
 export interface UnoCall {

@@ -72,6 +72,43 @@ async def test_who_can_start(players: list[Player]) -> None:
     assert (current["status"], current["active_game_id"]) == ("playing", game["id"])
 
 
+async def test_owner_removes_a_player_who_cannot_return(players: list[Player]) -> None:
+    owner, guest, other = players
+    room = await open_room(owner, guest, other)
+    path = f"/rooms/{room['id']}"
+
+    assert error(await guest.post(f"{path}/remove", user_id=other.id)) == (403, "not_room_owner")
+    assert error(await owner.post(f"{path}/remove", user_id=owner.id)) == (
+        404,
+        "player_not_found",
+    )
+    assert (await owner.post(f"{path}/remove", user_id=guest.id)).status_code == 204
+
+    state = (await owner.get(path)).json()
+    assert [p["id"] for p in state["players"]] == [owner.id, other.id]
+    assert error(await guest.get(path)) == (403, "removed_from_room")
+    rejoin = await guest.post(f"{path}/join", code=room["code"])
+    assert error(rejoin) == (403, "removed_from_room")
+    assert error(await owner.post(f"{path}/remove", user_id=guest.id)) == (
+        404,
+        "player_not_found",
+    )
+
+
+async def test_nobody_is_removed_during_a_game_or_from_quick_play(
+    players: list[Player], http: AsyncClient
+) -> None:
+    owner, guest, _ = players
+    game = await start_game(owner, guest)
+    playing = f"/rooms/{game['room_id']}/remove"
+    assert error(await owner.post(playing, user_id=guest.id)) == (409, "room_playing")
+
+    strangers = [await sign_in(http, number) for number in (7, 8)]
+    quick = [(await s.post("/rooms/quick")).json() for s in strangers][-1]
+    response = await strangers[0].post(f"/rooms/{quick['id']}/remove", user_id=strangers[1].id)
+    assert error(response) == (403, "not_room_owner")
+
+
 async def test_full_room(http: AsyncClient) -> None:
     people = [await sign_in(http, number) for number in range(1, 12)]
     room = await open_room(*people[:10])

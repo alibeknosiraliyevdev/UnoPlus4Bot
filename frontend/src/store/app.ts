@@ -32,6 +32,8 @@ interface AppState {
   /** Keep the room up to date until the returned function is called. */
   watchRoom(id: string): () => void;
   startGame(): Promise<void>;
+  /** As the owner, send a player away from the room. */
+  removePlayer(userId: number): Promise<void>;
   leaveRoom(): Promise<void>;
   watchGame(id: string): () => void;
   /** After a game: follow the others into the next one, and notice when the room closes. */
@@ -150,6 +152,11 @@ export const useApp = create<AppState>()((set, get) => {
       });
     },
 
+    async removePlayer(userId) {
+      const { room } = get();
+      if (room) await perform(() => api.removePlayer(room.id, userId));
+    },
+
     async leaveRoom() {
       const { screen, game } = get();
       const roomId = screen.name === "lobby" ? screen.roomId : game?.room_id;
@@ -169,9 +176,10 @@ export const useApp = create<AppState>()((set, get) => {
         onState: (room) => (room.active_game_id ? showRoom(room) : set({ room })),
         // The results stay on the screen, and the connection to the game reports problems.
         onLost: () => {},
-        onRefused: () => {
+        onRefused: (error) => {
           const { room } = get();
           set({ room: room && { ...room, status: "closed" } });
+          if (error.code === "removed_from_room") set({ message: errorText(error) });
         },
       }),
 

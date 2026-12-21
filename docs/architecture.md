@@ -124,6 +124,9 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   bots that are admins of the group.
 - In a private room the owner starts the game. In a group any seated player can, because the person who
   opened the room may be away.
+- The owner of a private or group room can remove a player while no game is on. The player cannot
+  join that room again. Nobody is removed during a game, where leaving would count as a loss, or from
+  quick play, which has no real owner.
 - Friends and groups can play again: after a game the room stays open. Whoever goes to the home screen
   leaves it. It closes when fewer than two players remain, or 10 minutes after the last change. A player
   who is still reading the results is taken into the next game.
@@ -256,6 +259,7 @@ erDiagram
         smallint seat "0 to 9"
         timestamptz joined_at
         timestamptz left_at
+        timestamptz removed_at "by the owner"
         timestamptz last_seen_at
     }
     games {

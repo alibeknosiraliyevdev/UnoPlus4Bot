@@ -6,6 +6,10 @@ from app.models import RoomMode, RoomStatus
 from app.schemas.users import PublicUser
 
 
+class RemovePlayer(BaseModel):
+    user_id: int
+
+
 class JoinRoom(BaseModel):
     code: str = Field(max_length=32, description="Invitation code of the room")
 

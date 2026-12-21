@@ -87,6 +87,8 @@ async def _enter(db: AsyncSession, room: GameRoom, user_id: int) -> JoinedRoom:
     member = await queries.get_membership(db, room, user_id)
     if member and member.left_at is None:
         return JoinedRoom(room, invitation_code, len(taken), is_new=False)
+    if member and member.removed_at:
+        raise RoomError(RoomErrorCode.REMOVED)
     if room.status is RoomStatus.PLAYING:
         raise RoomError(RoomErrorCode.PLAYING)
     if len(taken) >= room.max_players:
@@ -128,7 +130,10 @@ async def close_idle_room(db: AsyncSession, room_id: UUID) -> None:
 async def get_room(db: AsyncSession, room_id: UUID, user_id: int) -> GameRoom:
     """Return a room to one of its members. To others it does not exist."""
     room = await db.get(GameRoom, room_id)
-    if room is None or await _find_member(db, room, user_id) is None:
+    member = await queries.get_membership(db, room, user_id) if room else None
+    if member and member.removed_at:
+        raise RoomError(RoomErrorCode.REMOVED)
+    if room is None or member is None or member.left_at is not None:
         raise RoomError(RoomErrorCode.NOT_FOUND)
     return room
 
@@ -143,6 +148,33 @@ async def leave_room(db: AsyncSession, room_id: UUID, user_id: int) -> None:
     if room is None or member is None:
         raise RoomError(RoomErrorCode.NOT_FOUND)
     await forfeit(db, room, user_id)
+    await _give_up_seat(db, room, member)
+
+
+async def remove_player(db: AsyncSession, room_id: UUID, owner_id: int, user_id: int) -> None:
+    """Let the owner of a private or group room send someone away, while no game is on.
+
+    The player cannot come back to this room.
+    """
+    room = await queries.lock_room(db, room_id)
+    if room is None or await _find_member(db, room, owner_id) is None:
+        raise RoomError(RoomErrorCode.NOT_FOUND)
+    if room.mode is RoomMode.QUICK or room.owner_id != owner_id:
+        raise RoomError(RoomErrorCode.NOT_OWNER)
+    if room.status is not RoomStatus.OPEN:
+        raise RoomError(
+            RoomErrorCode.PLAYING if room.status is RoomStatus.PLAYING else RoomErrorCode.CLOSED
+        )
+    member = await _find_member(db, room, user_id) if user_id != owner_id else None
+    if member is None:
+        raise RoomError(RoomErrorCode.PLAYER_NOT_FOUND)
+    member.removed_at = func.now()
+    await _give_up_seat(db, room, member)
+
+
+async def _give_up_seat(db: AsyncSession, room: GameRoom, member: GamePlayer) -> None:
+    """Free the member's seat. The room must be locked."""
+    user_id = member.user_id
     member.left_at = func.now()
     await db.flush()
     remaining = await queries.get_members(db, room)

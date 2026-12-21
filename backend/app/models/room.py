@@ -71,6 +71,8 @@ class GamePlayer(Base):
     seat: Mapped[int] = mapped_column(SmallInteger)
     joined_at: Mapped[CreatedAt]
     left_at: Mapped[datetime | None]
+    # Removed by the owner, who does not want them back. They cannot join the room again.
+    removed_at: Mapped[datetime | None]
     # Kept up to date only while waiting in a quick room.
     last_seen_at: Mapped[CreatedAt]
 

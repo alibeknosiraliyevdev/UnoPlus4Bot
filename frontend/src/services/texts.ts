@@ -29,7 +29,9 @@ const ERRORS: Record<string, string> = {
   not_group_member: "Bu xona faqat guruh a'zolari uchun. Avval guruhga qo'shiling.",
   membership_unknown:
     "Guruh a'zosi ekaningizni tekshirib bo'lmadi. Keyinroq urinib ko'ring yoki guruh egasi botni admin qilsin.",
-  not_room_owner: "O'yinni faqat xona egasi boshlaydi.",
+  not_room_owner: "Buni faqat xona egasi qila oladi.",
+  removed_from_room: "Xona egasi sizni bu xonadan chiqardi.",
+  player_not_found: "Bu o'yinchi xonada yo'q.",
   not_enough_players: "Boshlash uchun kamida 2 o'yinchi kerak.",
   game_not_found:
     "Siz endi bu o'yinda emassiz. Ketma-ket 3 marta yurmagan o'yinchi o'yindan chiqariladi.",

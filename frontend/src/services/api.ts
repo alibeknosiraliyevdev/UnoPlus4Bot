@@ -85,6 +85,9 @@ export const openRoom = () => request<Room>("POST", "/rooms");
 /** Wait with strangers for a game that starts by itself. */
 export const quickPlay = () => request<Room>("POST", "/rooms/quick");
 export const leaveRoom = (id: string) => request<void>("POST", `/rooms/${id}/leave`);
+/** Send a player away from the room. Only the owner can, while no game is on. */
+export const removePlayer = (roomId: string, userId: number) =>
+  request<void>("POST", `/rooms/${roomId}/remove`, { user_id: userId });
 export const startGame = (roomId: string) => request<Game>("POST", `/rooms/${roomId}/start`);
 export const sendMessage = (gameId: string, text: string) =>
   request<void>("POST", `/games/${gameId}/messages`, { text });

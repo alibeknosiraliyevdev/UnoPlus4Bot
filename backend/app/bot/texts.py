@@ -58,6 +58,7 @@ JOIN_ERRORS = {
     RoomErrorCode.CLOSED: "Bu xona yopilgan.",
     RoomErrorCode.PLAYING: "Bu xonada o'yin allaqachon boshlangan.",
     RoomErrorCode.FULL: "Bu xonada bo'sh joy qolmagan.",
+    RoomErrorCode.REMOVED: "Xona egasi sizni bu xonadan chiqargan.",
     RoomErrorCode.NOT_GROUP_MEMBER: (
         "Bu xona faqat guruh a'zolari uchun. Avval guruhga qo'shiling."
     ),

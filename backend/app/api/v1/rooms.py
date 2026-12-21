@@ -12,7 +12,7 @@ from app.bot.services.notifications import notify_player_joined
 from app.models import GameRoom, User
 from app.repositories import rooms as queries
 from app.schemas.games import GameOut, seconds_until
-from app.schemas.rooms import JoinRoom, Room, RoomPlayer, RoomPreview
+from app.schemas.rooms import JoinRoom, RemovePlayer, Room, RoomPlayer, RoomPreview
 from app.schemas.users import PublicUser
 from app.services import rooms
 from app.services.errors import RoomError, RoomErrorCode
@@ -111,6 +111,15 @@ async def join_room(
 async def leave_room(room_id: UUID, user: CurrentUser, db: Db) -> None:
     """Leave the room. During a game this also forfeits the game."""
     await rooms.leave_room(db, room_id, user.id)
+
+
+@router.post("/{room_id}/remove", status_code=204)
+async def remove_player(room_id: UUID, body: RemovePlayer, user: CurrentUser, db: Db) -> None:
+    """Send a player away. Only the owner can, while no game is on, and not in quick rooms.
+
+    The player cannot join this room again.
+    """
+    await rooms.remove_player(db, room_id, user.id, body.user_id)
 
 
 @router.post("/{room_id}/start")

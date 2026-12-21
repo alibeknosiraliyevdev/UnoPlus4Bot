@@ -11,6 +11,9 @@ class RoomErrorCode(StrEnum):
     PLAYING = "room_playing"
     FULL = "room_full"
     NOT_OWNER = "not_room_owner"
+    # The owner removed this user from the room.
+    REMOVED = "removed_from_room"
+    PLAYER_NOT_FOUND = "player_not_found"
     NOT_ENOUGH_PLAYERS = "not_enough_players"
     NOT_GROUP_MEMBER = "not_group_member"
     MEMBERSHIP_UNKNOWN = "membership_unknown"

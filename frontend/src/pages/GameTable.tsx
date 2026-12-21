@@ -240,6 +240,7 @@ export function GameTable() {
           messages={game.messages}
           myId={me.id}
           notice={isMyTurn && seconds !== null ? `Navbat sizda, ${seconds} soniya qoldi` : null}
+          backLabel="O'yinga qaytish"
           onSend={sendMessage}
           onClose={closeChat}
         />

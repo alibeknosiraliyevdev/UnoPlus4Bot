@@ -139,6 +139,7 @@ export function makeRoom(changes: Partial<Room> = {}): Room {
     ],
     active_game_id: null,
     starts_in: null,
+    messages: [],
     ...changes,
   };
 }

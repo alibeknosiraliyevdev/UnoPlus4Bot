@@ -31,6 +31,8 @@ export interface Room {
   active_game_id: string | null;
   /** Seconds until a quick game starts by itself. */
   starts_in: number | null;
+  /** The newest ones written while waiting. A game has its own chat. */
+  messages: Message[];
 }
 
 export interface GamePlayer extends PublicUser {

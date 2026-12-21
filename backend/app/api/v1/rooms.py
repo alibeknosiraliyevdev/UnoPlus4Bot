@@ -11,10 +11,12 @@ from app.bot.services.membership import join_by_code
 from app.bot.services.notifications import notify_player_joined
 from app.models import GameRoom, User
 from app.repositories import rooms as queries
+from app.schemas.chat import MessageOut, NewMessage
 from app.schemas.games import GameOut, seconds_until
 from app.schemas.rooms import JoinRoom, RemovePlayer, Room, RoomPlayer, RoomPreview
 from app.schemas.users import PublicUser
 from app.services import rooms
+from app.services.chat import get_room_messages, send_room_message
 from app.services.errors import RoomError, RoomErrorCode
 from app.services.games import start_game
 
@@ -38,6 +40,10 @@ async def describe_room(db: AsyncSession, bot: Bot, room: GameRoom) -> Room:
         ],
         active_game_id=game.id if game else None,
         starts_in=seconds_until(room.starts_at),
+        messages=[
+            MessageOut(id=m.id, user_id=user.id, name=PublicUser.of(user).name, text=m.text)
+            for m, user in await get_room_messages(db, room.id)
+        ],
     )
 
 
@@ -120,6 +126,12 @@ async def remove_player(room_id: UUID, body: RemovePlayer, user: CurrentUser, db
     The player cannot join this room again.
     """
     await rooms.remove_player(db, room_id, user.id, body.user_id)
+
+
+@router.post("/{room_id}/messages", status_code=204)
+async def write_message(room_id: UUID, body: NewMessage, user: CurrentUser, db: Db) -> None:
+    """Write to the others while waiting for the game. At most 5 messages in 10 seconds."""
+    await send_room_message(db, room_id, user.id, body.text)
 
 
 @router.post("/{room_id}/start")

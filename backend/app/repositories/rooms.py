@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -13,6 +13,7 @@ from app.models import (
     GameRoom,
     GameStatus,
     RoomInvitation,
+    RoomMessage,
     RoomMode,
     RoomStatus,
     User,
@@ -28,6 +29,12 @@ async def announce(db: AsyncSession, room: GameRoom) -> None:
     """Tell the connected players that their room or game changed, once this is committed."""
     await db.execute(update(GameRoom).where(GameRoom.id == room.id).values(updated_at=func.now()))
     await db.execute(select(func.pg_notify(CHANGES_CHANNEL, str(room.id))))
+
+
+async def close_room(db: AsyncSession, room: GameRoom) -> None:
+    """Close the room. What the players wrote while waiting in it is not kept."""
+    room.status = RoomStatus.CLOSED
+    await db.execute(delete(RoomMessage).where(RoomMessage.room_id == room.id))
 
 
 async def lock_user(db: AsyncSession, user_id: int) -> None:

@@ -4,7 +4,17 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, SmallInteger, String, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Identity,
+    Index,
+    SmallInteger,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAt, TimestampMixin, text_enum
@@ -75,6 +85,19 @@ class GamePlayer(Base):
     removed_at: Mapped[datetime | None]
     # Kept up to date only while waiting in a quick room.
     last_seen_at: Mapped[CreatedAt]
+
+
+class RoomMessage(Base):
+    """What a player wrote to the others while waiting in the room. Deleted when the room closes."""
+
+    __tablename__ = "room_messages"
+    __table_args__ = (Index("ix_room_messages_room_id_id", "room_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    room_id: Mapped[UUID] = mapped_column(ForeignKey("game_rooms.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[CreatedAt]
 
 
 class RoomInvitation(Base):

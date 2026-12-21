@@ -187,7 +187,7 @@ async def _abort(db: AsyncSession, game: Game, room: GameRoom) -> None:
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
     game.snapshot_version += 1
-    room.status = RoomStatus.CLOSED
+    await queries.close_room(db, room)
     await _delete_messages(db, game)
     _leave_notice(db, game, room)
     _log(db, game, "abort", [])
@@ -260,8 +260,10 @@ async def _finish(db: AsyncSession, state: GameState, room: GameRoom) -> None:
     game.status = GameStatus.FINISHED
     game.finished_at = datetime.now(UTC)
     game.decision_deadline = None
-    is_quick = room.mode is RoomMode.QUICK
-    room.status = RoomStatus.CLOSED if is_quick else RoomStatus.OPEN
+    if room.mode is RoomMode.QUICK:
+        await queries.close_room(db, room)
+    else:
+        room.status = RoomStatus.OPEN
     await _delete_messages(db, game)
     _leave_notice(db, game, room)
     # In order of ID: two games ending at once then lock shared players in the same order.

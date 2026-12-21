@@ -122,7 +122,7 @@ async def close_idle_room(db: AsyncSession, room_id: UUID) -> None:
         return
     limit = MAX_REPLAY_WAIT if await queries.has_played(db, room) else MAX_ROOM_IDLE
     if room.updated_at < datetime.now(UTC) - limit:
-        room.status = RoomStatus.CLOSED
+        await queries.close_room(db, room)
         await db.flush()
         await queries.announce(db, room)
 
@@ -180,7 +180,7 @@ async def _give_up_seat(db: AsyncSession, room: GameRoom, member: GamePlayer) ->
     remaining = await queries.get_members(db, room)
     is_too_small = len(remaining) < MIN_PLAYERS and await queries.has_played(db, room)
     if not remaining or is_too_small:
-        room.status = RoomStatus.CLOSED
+        await queries.close_room(db, room)
     if remaining and room.owner_id == user_id:
         room.owner_id = remaining[0][1].id
     _plan_start(room, len(remaining))

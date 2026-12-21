@@ -1,9 +1,9 @@
 import pytest
 from sqlalchemy import func, select, update
 
-from api.helpers import Player, error, start_game
+from api.helpers import Player, error, open_room, start_game
 from app.database import Sessions
-from app.models import GameMessage
+from app.models import GameMessage, RoomMessage
 from app.services.chat import MAX_MESSAGE_LENGTH, MAX_MESSAGES, PERIOD, SHOWN_MESSAGES
 
 
@@ -96,3 +96,56 @@ async def test_messages_are_deleted_when_the_game_ends(
     assert await count_messages(sessions) == 0
     assert (await vali.get(path)).json()["messages"] == []
     assert error(await vali.post(f"{path}/messages", text="Rahmat")) == (409, "game_finished")
+
+
+# Waiting in a room
+
+
+async def test_players_write_to_each_other_while_waiting(
+    players: list[Player], sessions: Sessions
+) -> None:
+    ali, vali, outsider = players
+    room = await open_room(ali, vali)
+    path = f"/rooms/{room['id']}"
+    assert room["messages"] == []
+
+    assert (await ali.post(f"{path}/messages", text=" Salom! ")).status_code == 204
+    await vali.post(f"{path}/messages", text="\U0001f44d")
+
+    seen = (await vali.get(path)).json()["messages"]
+    assert [(m["user_id"], m["name"], m["text"]) for m in seen] == [
+        (ali.id, "User1", "Salom!"),
+        (vali.id, "User2", "\U0001f44d"),
+    ]
+    assert error(await outsider.post(f"{path}/messages", text="Hey")) == (404, "room_not_found")
+    assert error(await ali.post(f"{path}/messages", text="")) == (422, "invalid_request")
+
+    # The game has its own chat, and the room's is kept for after the game.
+    game = (await ali.post(f"{path}/start")).json()
+    assert game["messages"] == []
+    assert error(await ali.post(f"{path}/messages", text="Hey")) == (409, "room_playing")
+
+    await vali.post(f"{path}/leave")
+    async with sessions() as db:
+        assert await db.scalar(select(func.count()).select_from(RoomMessage)) == 0
+
+
+async def test_one_player_cannot_flood_the_room(players: list[Player], sessions: Sessions) -> None:
+    ali, vali, _ = players
+    path = f"/rooms/{(await open_room(ali, vali))['id']}"
+    for number in range(MAX_MESSAGES):
+        assert (await ali.post(f"{path}/messages", text=str(number))).status_code == 204
+
+    assert error(await ali.post(f"{path}/messages", text="yana")) == (429, "too_many_messages")
+    assert (await vali.post(f"{path}/messages", text="Salom")).status_code == 204
+    async with sessions.begin() as db:
+        await db.execute(update(RoomMessage).values(created_at=RoomMessage.created_at - PERIOD))
+    assert (await ali.post(f"{path}/messages", text="yana")).status_code == 204
+
+
+async def test_a_removed_player_cannot_write(players: list[Player]) -> None:
+    ali, vali, _ = players
+    path = f"/rooms/{(await open_room(ali, vali))['id']}"
+    await ali.post(f"{path}/remove", user_id=vali.id)
+
+    assert error(await vali.post(f"{path}/messages", text="Hey")) == (403, "removed_from_room")

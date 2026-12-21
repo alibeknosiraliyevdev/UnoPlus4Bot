@@ -12,12 +12,14 @@ interface Props {
   myId: number;
   /** Reminds the player of the game behind the dialog. */
   notice: string | null;
+  /** Names the screen behind the dialog. */
+  backLabel: string;
   /** Returns what went wrong, if anything. */
   onSend: (text: string) => Promise<string | null>;
   onClose: () => void;
 }
 
-export function ChatDialog({ messages, myId, notice, onSend, onClose }: Props) {
+export function ChatDialog({ messages, myId, notice, backLabel, onSend, onClose }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -67,7 +69,7 @@ export function ChatDialog({ messages, myId, notice, onSend, onClose }: Props) {
             type="button"
             aria-label={name}
             disabled={sending}
-            // The player can go on playing at once.
+            // The player can go on at once.
             onClick={async () => (await send(emoji)) && onClose()}
             className="min-h-11 rounded-xl bg-panel text-2xl transition-transform active:scale-90"
           >
@@ -103,7 +105,7 @@ export function ChatDialog({ messages, myId, notice, onSend, onClose }: Props) {
         </p>
       )}
       <Button kind="plain" className="mt-3 w-full" onClick={onClose}>
-        O'yinga qaytish
+        {backLabel}
       </Button>
     </Dialog>
   );

@@ -91,6 +91,9 @@ export const removePlayer = (roomId: string, userId: number) =>
 export const startGame = (roomId: string) => request<Game>("POST", `/rooms/${roomId}/start`);
 export const sendMessage = (gameId: string, text: string) =>
   request<void>("POST", `/games/${gameId}/messages`, { text });
+/** Write to the others while waiting for the game. */
+export const sendRoomMessage = (roomId: string, text: string) =>
+  request<void>("POST", `/rooms/${roomId}/messages`, { text });
 export const complain = (text: string) => request<void>("POST", "/complaints", { text });
 export const getStatistics = () => request<Statistics>("GET", "/users/me/stats");
 export const getHistory = () => request<HistoryRow[]>("GET", "/users/me/history");

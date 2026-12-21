@@ -144,13 +144,17 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   started the game. Quick games are not announced.
 - Whoever joins is announced to the group, or to the owner of a private room.
 
-### Chat during a game
+### Chat
 
 - `POST /games/{id}/messages` takes words or an emoji, up to 200 characters. A player can send five in ten
   seconds.
 - The messages come with the state of the game, the newest 30 of them, so they need no second connection.
   A message does not change the game's `version`, because it is not a move.
 - They are deleted when the game ends.
+- While waiting in a room, before a game or between games, players write to each other with
+  `POST /rooms/{id}/messages`, with the same limits. These messages come with the state of the room and
+  are deleted when the room closes. A game has its own chat. A message counts as a change of the room,
+  so a room where people talk does not close for being idle.
 
 ## Directory structure
 
@@ -216,6 +220,8 @@ erDiagram
     games ||--o{ game_notices : "waits to announce"
     games ||--o{ game_messages : "chat until it ends"
     users ||--o{ game_messages : writes
+    game_rooms ||--o{ room_messages : "chat while waiting"
+    users ||--o{ room_messages : writes
 
     users {
         bigint id PK
@@ -295,6 +301,13 @@ erDiagram
     game_messages {
         bigint id PK
         uuid game_id FK
+        bigint user_id FK
+        text text
+        timestamptz created_at
+    }
+    room_messages {
+        bigint id PK
+        uuid room_id FK
         bigint user_id FK
         text text
         timestamptz created_at

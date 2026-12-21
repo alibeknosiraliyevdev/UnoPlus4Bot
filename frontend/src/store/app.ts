@@ -39,7 +39,7 @@ interface AppState {
   /** After a game: follow the others into the next one, and notice when the room closes. */
   watchReplay(roomId: string): () => void;
   act(action: api.GameAction): Promise<boolean>;
-  /** Say something to the other players. Returns what went wrong, if anything. */
+  /** Say something to the other players in the game or the room. Returns what went wrong, if anything. */
   sendMessage(text: string): Promise<string | null>;
   sendComplaint(text: string): Promise<void>;
 }
@@ -192,9 +192,9 @@ export const useApp = create<AppState>()((set, get) => {
     // Not through `perform`: writing must not hold up the game.
     async sendMessage(text) {
       const { screen } = get();
-      if (screen.name !== "game") return null;
       try {
-        await api.sendMessage(screen.gameId, text);
+        if (screen.name === "game") await api.sendMessage(screen.gameId, text);
+        else if (screen.name === "lobby") await api.sendRoomMessage(screen.roomId, text);
         return null;
       } catch (error) {
         return errorText(error);

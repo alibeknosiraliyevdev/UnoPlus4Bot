@@ -3,6 +3,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.models import RoomMode, RoomStatus
+from app.schemas.chat import MessageOut
 from app.schemas.users import PublicUser
 
 
@@ -40,3 +41,6 @@ class Room(BaseModel):
     players: list[RoomPlayer]
     active_game_id: UUID | None
     starts_in: float | None = Field(description="Seconds until a quick game starts by itself")
+    messages: list[MessageOut] = Field(
+        description="The newest ones written while waiting, in order. Deleted when the room closes"
+    )

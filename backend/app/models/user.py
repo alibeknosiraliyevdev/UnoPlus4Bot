@@ -1,6 +1,6 @@
 """Users, their totals and achievements."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -37,6 +37,18 @@ class UserStatistics(TimestampMixin, Base):
     games_played: Mapped[int] = mapped_column(server_default="0")
     wins: Mapped[int] = mapped_column(server_default="0")
     total_score: Mapped[int] = mapped_column(server_default="0")
+
+
+class UserActivity(Base):
+    """The user did something in the bot or the Mini App on that day, in Uzbek time."""
+
+    __tablename__ = "user_activity"
+    __table_args__ = (Index("ix_user_activity_day", "day"),)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(primary_key=True)
 
 
 class UserAchievement(Base):

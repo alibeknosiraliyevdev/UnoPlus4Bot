@@ -37,6 +37,14 @@ async def save_user(
     return user
 
 
+async def get_telegram_ids(db: AsyncSession, *, without: int | None = None) -> list[int]:
+    """Everyone the bot knows, oldest first, except the one given."""
+    query = select(User.telegram_id).order_by(User.id)
+    if without is not None:
+        query = query.where(User.telegram_id != without)
+    return list(await db.scalars(query))
+
+
 async def mark_rules_sent(db: AsyncSession, user_id: int) -> bool:
     """Note that the user got the rules. False if they had them already."""
     query = (

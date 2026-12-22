@@ -1,14 +1,12 @@
 """Everything the bot says. Messages are plain text, so names need no escaping."""
 
 from collections.abc import Sequence
-from datetime import timedelta, timezone
 
 from app.models import Complaint, GameResult, RoomStatus, User, UserStatistics
+from app.services.activity import UZBEK_TIME, ActivityReport
 from app.services.complaints import MAX_COMPLAINT_LENGTH
 from app.services.errors import RoomErrorCode
 from app.services.rooms import RoomInfo
-
-_UZBEK_TIME = timezone(timedelta(hours=5))
 
 COMMANDS = {
     "uno": "o'yin xonasini ochish",
@@ -93,7 +91,23 @@ COMPLAINT_CANCELLED = "Bekor qilindi."
 TOO_MANY_COMPLAINTS = "Siz ko'p shikoyat yubordingiz. Bir soatdan keyin qayta urinib ko'ring."
 COMPLAIN_IN_PRIVATE = "Shikoyat yuborish uchun menga shaxsiy chatda yozing."
 NO_COMPLAINTS = "Hali shikoyat yo'q."
-ADMIN_HELP = "\n\nSiz adminsiz:\n/complaints - oxirgi shikoyatlar"
+# Only the admin sees these in the menu.
+ADMIN_COMMANDS = {
+    "stats": "kunlik statistika",
+    "broadcast": "hammaga xabar yuborish",
+    "complaints": "oxirgi shikoyatlar",
+}
+ADMIN_HELP = "\n\nSiz adminsiz:\n" + "\n".join(
+    f"/{name} - {text}" for name, text in ADMIN_COMMANDS.items()
+)
+
+SEND_BUTTON = "Yuborish"
+WRITE_BROADCAST = (
+    "Hammaga yuboriladigan xabarni yozing. Rasm, video yoki fayl ham bo'ladi. "
+    "Yuborishdan oldin yana bir bor so'rayman."
+)
+NO_RECIPIENTS = "Xabar yuboradigan odam hali yo'q."
+BROADCAST_STARTED = "Yuborilmoqda. Tugagach, natijasini yozaman."
 
 JOIN_ERRORS = {
     RoomErrorCode.NOT_FOUND: "Bunday xona topilmadi. Havola eskirgan bo'lishi mumkin.",
@@ -164,7 +178,7 @@ def complaint(complaint: Complaint, user: User) -> str:
     """What the admin sees."""
     name = " ".join(filter(None, [user.first_name, user.last_name]))
     username = f"@{user.username}, " if user.username else ""
-    time = complaint.created_at.astimezone(_UZBEK_TIME)
+    time = complaint.created_at.astimezone(UZBEK_TIME)
     return (
         f"Shikoyat №{complaint.id}, {time:%d.%m.%Y %H:%M}\n"
         f"Kimdan: {name} ({username}ID {user.telegram_id})\n\n{complaint.text}"
@@ -181,5 +195,43 @@ def game_finished(standings: Sequence[tuple[User, GameResult]], can_replay: bool
             "",
             *lines,
             *([] if can_replay else ["", NEW_GAME]),
+        ]
+    )
+
+
+def confirm_broadcast(count: int) -> str:
+    return (
+        f'Shu xabar {count} kishiga yuboriladi. Yuborish uchun "{SEND_BUTTON}" tugmasini bosing. '
+        "Boshqa xabar yozsangiz, o'shani yuboraman."
+    )
+
+
+def broadcast_done(sent: int, failed: int) -> str:
+    text = f"Xabar {sent} kishiga yetib bordi."
+    if failed:
+        text += (
+            f"\n{failed} kishiga yetmadi: ular botni bloklagan yoki botda Start bosmagan "
+            "(faqat Mini App'ni ochgan)."
+        )
+    return text
+
+
+def activity_report(report: ActivityReport) -> str:
+    """Day by day, today first."""
+    lines = []
+    for n, counts in enumerate(report.days):
+        day = f"Bugun, {counts.day:%d.%m}" if n == 0 else f"{counts.day:%d.%m}"
+        lines.append(f"{day}: faol {counts.active}, yangi {counts.new}, o'yin {counts.games}")
+    return "\n".join(
+        [
+            "Statistika, O'zbekiston vaqti bilan",
+            "",
+            *lines,
+            "",
+            f"{len(report.days)} kunda faol bo'lganlar: {report.active}",
+            f"Jami foydalanuvchilar: {report.users}",
+            "",
+            "Faol: botga yozgan yoki Mini App'ni ochgan. Yangi: birinchi marta kelgan. "
+            "O'yin: boshlangan o'yinlar.",
         ]
     )

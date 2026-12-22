@@ -20,6 +20,7 @@ EXPECTED_TABLES = {
     "room_invitations",
     "room_messages",
     "removal_votes",
+    "user_activity",
     "complaints",
     "game_notices",
 }

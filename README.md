@@ -34,7 +34,7 @@ Then fill in `.env`:
 | Variable            | Required for   | Default | Meaning                                           |
 | ------------------- | -------------- | ------- | ------------------------------------------------- |
 | `BOT_TOKEN`         | bot            |         | Token from @BotFather                             |
-| `ADMIN_ID`          |                |         | Telegram ID of the admin, who receives complaints |
+| `ADMIN_ID`          |                |         | Telegram ID of the admin: complaints, stats, broadcasts |
 | `LOG_LEVEL`         |                | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
 | `JWT_SECRET`        | API            |         | At least 32 random characters that sign sessions  |
 | `POSTGRES_PASSWORD` | database       |         | Any password, chosen before the first start       |
@@ -51,9 +51,18 @@ Then fill in `.env`:
 | `/complaint`   | Sends a complaint to the admin            | Asks to write in private          |
 | `/help`        | Commands and how to play                  | Same                              |
 | `/complaints`  | Admin only: the latest complaints         |                                   |
+| `/stats`       | Admin only: active people day by day      |                                   |
+| `/broadcast`   | Admin only: a message to everyone         |                                   |
 
 The "Shikoyatlar" button in the chat and in the Mini App does the same as `/complaint`. The bot can
 write to the admin only after the admin has pressed Start in it.
+
+`/stats` shows, for each of the last 7 days in Uzbek time, how many people were active (wrote to the
+bot or opened the Mini App), how many came for the first time and how many games started. With
+`/broadcast` the admin writes one message, text or a photo, video or file, and confirms it; the bot
+then copies it to every user, about 20 a second, and reports how many it reached. People who blocked
+the bot, or only opened the Mini App and never pressed Start, cannot get it. The admin's menu lists
+these commands after the admin has pressed Start in the bot and the bot has restarted.
 
 The first time someone presses Start, even through an invitation link, the bot also sends the rules.
 After that they come with `/rules`, the "Qoidalar" button in the chat, or the "Qoidalar" screen of the

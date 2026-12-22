@@ -19,7 +19,7 @@ from app.models.room import (
     RoomMode,
     RoomStatus,
 )
-from app.models.user import User, UserAchievement, UserStatistics
+from app.models.user import User, UserAchievement, UserActivity, UserStatistics
 
 __all__ = [
     "Base",
@@ -39,5 +39,6 @@ __all__ = [
     "RoomStatus",
     "User",
     "UserAchievement",
+    "UserActivity",
     "UserStatistics",
 ]

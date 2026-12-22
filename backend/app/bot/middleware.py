@@ -9,6 +9,7 @@ from aiogram.types import Message, TelegramObject
 from app.bot import texts
 from app.database import Sessions
 from app.repositories.users import save_user
+from app.services.activity import note_activity
 
 
 class RegisterUser(BaseMiddleware):
@@ -39,4 +40,5 @@ class RegisterUser(BaseMiddleware):
                 last_name=sender.last_name,
                 username=sender.username,
             )
+            await note_activity(db, data["user"].id)
         return await handler(event, data)

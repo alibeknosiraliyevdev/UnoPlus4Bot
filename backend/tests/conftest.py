@@ -10,6 +10,7 @@ from aiogram import Bot
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.methods import (
+    CopyMessage,
     GetChatMember,
     GetMe,
     SendMessage,
@@ -18,12 +19,14 @@ from aiogram.methods import (
     TelegramMethod,
 )
 from aiogram.types import (
+    BotCommandScopeChat,
     BotFullInfo,
     Chat,
     ChatMember,
     ChatMemberMember,
     MenuButtonUnion,
     Message,
+    MessageId,
     User,
 )
 from alembic import command
@@ -78,6 +81,11 @@ class FakeTelegram(BaseSession):
         super().__init__()
         self.sent: list[SendMessage] = []
         self.commands: list[str] = []
+        # Menus set for single chats, and chats Telegram does not know.
+        self.chat_commands: dict[int, list[str]] = {}
+        self.unknown_chats: set[int] = set()
+        # (chat_id, from_chat_id, message_id) of copied messages.
+        self.copied: list[tuple[int, int, int]] = []
         self.menu_button: MenuButtonUnion | None = None
         self.blocked_by: set[int] = set()
         self.has_main_web_app = False
@@ -111,8 +119,22 @@ class FakeTelegram(BaseSession):
                     supports_join_request_queries=False,
                 )
             case SetMyCommands():
-                self.commands = [command.command for command in method.commands]
+                names = [command.command for command in method.commands]
+                if isinstance(method.scope, BotCommandScopeChat):
+                    assert isinstance(method.scope.chat_id, int)
+                    if method.scope.chat_id in self.unknown_chats:
+                        raise TelegramBadRequest(method, "Bad Request: chat not found")
+                    self.chat_commands[method.scope.chat_id] = names
+                else:
+                    self.commands = names
                 return True
+            case CopyMessage():
+                assert isinstance(method.chat_id, int)
+                assert isinstance(method.from_chat_id, int)
+                if method.chat_id in self.blocked_by:
+                    raise TelegramForbiddenError(method, "bot was blocked by the user")
+                self.copied.append((method.chat_id, method.from_chat_id, method.message_id))
+                return MessageId(message_id=len(self.copied))
             case SetChatMenuButton():
                 self.menu_button = method.menu_button
                 return True

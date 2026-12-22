@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import ApiSettings
 from app.database import Sessions
 from app.models import User
+from app.services.activity import note_activity
 from app.services.auth import AuthError, read_session_token
 
 _bearer = HTTPBearer(auto_error=False)
@@ -51,7 +52,9 @@ async def get_current_user(
 ) -> User:
     if credentials is None:
         raise AuthError
-    return await identify(db, settings, credentials.credentials)
+    user = await identify(db, settings, credentials.credentials)
+    await note_activity(db, user.id)
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user, scope="function")]

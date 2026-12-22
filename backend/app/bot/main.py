@@ -7,13 +7,14 @@ import sys
 from typing import Never
 
 from aiogram import Bot, Dispatcher
-from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
+from aiogram.exceptions import TelegramAPIError
+from aiogram.types import BotCommand, BotCommandScopeChat, MenuButtonWebApp, WebAppInfo
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.bot import texts
-from app.bot.handlers import common, complaints, errors, rooms, statistics
+from app.bot.handlers import admin, common, complaints, errors, rooms, statistics
 from app.bot.middleware import RegisterUser
 from app.config import DatabaseSettings, Settings
 from app.database import Sessions, create_sessions
@@ -27,9 +28,9 @@ def create_dispatcher(
     sessions: Sessions, admin_id: int | None, web_app_url: str | None = None
 ) -> Dispatcher:
     dispatcher = Dispatcher(sessions=sessions, admin_id=admin_id, web_app_url=web_app_url)
-    # Complaints come first, to notice when someone stops writing one.
+    # Complaints and the admin's tools come first, to notice when someone stops writing.
     # Invitations in `rooms` must be checked before the plain /start in `common`.
-    for module in (complaints, rooms, statistics, common):
+    for module in (complaints, admin, rooms, statistics, common):
         router = module.create_router()
         router.message.middleware(RegisterUser())
         dispatcher.include_router(router)
@@ -38,13 +39,28 @@ def create_dispatcher(
     return dispatcher
 
 
+def _commands(names: dict[str, str]) -> list[BotCommand]:
+    return [BotCommand(command=name, description=text) for name, text in names.items()]
+
+
+async def publish_commands(bot: Bot, admin_id: int | None) -> None:
+    await bot.set_my_commands(_commands(texts.COMMANDS))
+    if admin_id is None:
+        return
+    try:
+        await bot.set_my_commands(
+            _commands(texts.COMMANDS | texts.ADMIN_COMMANDS),
+            scope=BotCommandScopeChat(chat_id=admin_id),
+        )
+    except TelegramAPIError:
+        logger.warning("The admin's menu was not set. Has the admin pressed Start in the bot?")
+
+
 async def receive_updates(
     bot: Bot, sessions: Sessions, settings: Settings, *, handle_signals: bool = True
 ) -> None:
     """Long polling until stopped."""
-    await bot.set_my_commands(
-        [BotCommand(command=name, description=d) for name, d in texts.COMMANDS.items()]
-    )
+    await publish_commands(bot, settings.admin_id)
     if settings.web_app_url:
         # The button next to the text field in private chats.
         app = WebAppInfo(url=settings.web_app_url)

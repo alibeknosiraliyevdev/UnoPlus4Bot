@@ -3,8 +3,11 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 from httpx2 import AsyncClient, Response
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.helpers import Player, error, fields, sign
+from app.models import UserActivity
 
 SECRET = "test-secret-" * 4
 
@@ -22,6 +25,16 @@ async def test_sign_in_returns_a_working_session(http: AsyncClient) -> None:
     assert body["user"]["name"] == "User5"
     assert (await Player(http, body).get("/users/me")).json() == body["user"]
     assert body["user"]["photo_url"].endswith("ali.jpg")
+
+
+async def test_using_the_app_counts_as_activity_once_a_day(
+    http: AsyncClient, db: AsyncSession
+) -> None:
+    player = Player(http, (await login(http, sign(fields(5)))).json())
+    await player.get("/users/me")
+    await player.get("/users/me")
+
+    assert await db.scalar(select(func.count()).select_from(UserActivity)) == 1
 
 
 async def test_signing_in_again_keeps_the_account(http: AsyncClient) -> None:

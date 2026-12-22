@@ -113,6 +113,15 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   `backend/app/bot/texts.py` and on the Rules screen of the Mini App for players. A change to the
   rules changes all three.
 
+### Admin tools
+
+- Every update the bot handles and every signed-in API request adds a row `(user_id, day)` to
+  `user_activity`, at most one a day, with the day in Uzbek time (UTC+5). `/stats` counts those rows,
+  new users by `created_at` and started games by `started_at`.
+- `/broadcast` copies the admin's message with `copyMessage` in the handler itself, one user at a time
+  with a short pause. aiogram handles updates as tasks, so the bot keeps answering meanwhile. When
+  Telegram asks to slow down, it waits as long as asked. A restart in the middle stops the rest.
+
 ### Complaints
 
 - A complaint from the bot or from `POST /complaints` is saved first and then sent to the Telegram user in
@@ -232,6 +241,7 @@ erDiagram
     game_rooms ||--o{ room_messages : "chat while waiting"
     users ||--o{ room_messages : writes
     games ||--o{ removal_votes : "votes to send away"
+    users ||--o{ user_activity : "is active on"
 
     users {
         bigint id PK
@@ -243,6 +253,10 @@ erDiagram
         timestamptz rules_sent_at "on the first Start"
         timestamptz created_at
         timestamptz updated_at
+    }
+    user_activity {
+        bigint user_id PK, FK
+        date day PK "in Uzbek time"
     }
     user_statistics {
         bigint user_id PK, FK

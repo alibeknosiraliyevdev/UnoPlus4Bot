@@ -75,10 +75,10 @@ Players without cards are skipped and watch the rest of the game. Their last car
 choose the color of a wild card, and the next player has to answer a draw card. If the card ends the
 game, the next player simply draws.
 
-The first three players to run out of cards score: each gets the points in the hands of those still
-playing at that moment. Number cards count their number, Skip, Reverse and Draw Two count 20, wild
-cards count 50. Later places and the last player get nothing, and only first place counts as a win.
-Second place may score more than the winner when the others drew many cards in between.
+The winner scores the points in all other hands at the moment they run out of cards. Number cards
+count their number, Skip, Reverse and Draw Two count 20, wild cards count 50. The next player to run
+out of cards gets half of the winner's points and the one after that a quarter, rounded down. Later
+places and the last player get nothing, and only first place counts as a win.
 
 A game that everyone has abandoned is stopped without results, unless somebody has already won it. Then
 the missing players are taken out one by one, and the winner keeps the win.

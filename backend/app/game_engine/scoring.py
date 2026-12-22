@@ -29,8 +29,13 @@ def hand_points(hand: Iterable[Card]) -> int:
     return sum(card_points(card) for card in hand)
 
 
-# The first three to get rid of their cards score.
+# The winner scores the cards of the others; second place half of that, third place a quarter.
 SCORING_PLACES = 3
+
+
+def place_score(winner_score: int, place: int) -> int:
+    """Rounded down."""
+    return winner_score >> (place - 1)
 
 
 def standings(

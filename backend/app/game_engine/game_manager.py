@@ -19,7 +19,13 @@ from app.game_engine.rules import (
     GameRuleError,
     is_playable,
 )
-from app.game_engine.scoring import SCORING_PLACES, PlayerResult, hand_points, standings
+from app.game_engine.scoring import (
+    SCORING_PLACES,
+    PlayerResult,
+    hand_points,
+    place_score,
+    standings,
+)
 from app.game_engine.turn_manager import seat_after
 
 
@@ -493,10 +499,12 @@ class UnoGame:
     def _go_out(self, player: int) -> list[Event]:
         """Give a player without cards their place.
 
-        The first ones win the points in the hands of those still playing.
+        The first one wins the points in all other hands, the next ones a part of that.
         """
-        if len(self.finished) < SCORING_PLACES:
-            self.scores.append(sum(hand_points(self.hands[other]) for other in self.active_players))
+        if not self.finished:
+            self.scores.append(sum(hand_points(hand) for hand in self.hands.values()))
+        elif len(self.finished) < SCORING_PLACES:
+            self.scores.append(place_score(self.scores[0], len(self.finished) + 1))
         self.finished.append(player)
         return [Event(EventType.WENT_OUT, player, {"place": len(self.finished)})]
 

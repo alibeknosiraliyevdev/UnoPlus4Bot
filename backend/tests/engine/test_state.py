@@ -113,7 +113,7 @@ def test_game_saved_while_only_the_winner_scored_keeps_the_score() -> None:
     play(restored, C, "r6")
     play(restored, B, "r4")
 
-    assert [r.score for r in restored.results()] == [63, 50, 0]
+    assert [r.score for r in restored.results()] == [63, 31, 0]
 
 
 def test_damaged_save_is_rejected() -> None:

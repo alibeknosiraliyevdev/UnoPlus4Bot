@@ -79,9 +79,10 @@ RULES = (
     "O'yin oxiri\n"
     "• Kartasi birinchi tugagan o'yinchi g'olib bo'ladi. Qolganlar bitta o'yinchi qolguncha "
     "keyingi o'rinlar uchun o'ynaydi.\n"
-    "• Birinchi, ikkinchi va uchinchi bo'lib kartasi tugagan o'yinchilar o'sha paytda hali "
-    "o'ynayotganlar qo'lidagi kartalar ochkosini oladi: raqamli karta o'z raqamicha, maxsus "
-    "kartalar 20, rang tanlash kartalari 50 ochko. Oxirgi o'yinchi ochko olmaydi."
+    "• G'olib boshqalar qo'lida qolgan kartalar ochkosini oladi: raqamli karta o'z raqamicha, "
+    "maxsus kartalar 20, rang tanlash kartalari 50 ochko.\n"
+    "• Ikkinchi bo'lib kartasi tugagan o'yinchi g'olib ochkosining yarmini, uchinchisi choragini "
+    "oladi. Qolganlar va oxirgi o'yinchi ochko olmaydi."
 )
 CANCEL_BUTTON = "Bekor qilish"
 WRITE_COMPLAINT = "Shikoyatingizni bitta xabarda yozing. U adminga yuboriladi."

@@ -396,10 +396,10 @@ def test_game_goes_on_until_one_player_has_cards() -> None:
     refuses(game, ErrorCode.NOBODY_TO_CATCH, "catch_uno", A)
     assert play(game, B, "r4") == [EventType.PLAYED, EventType.WENT_OUT, EventType.FINISHED]
 
-    # Each scores what those still playing held at the time: 3 + 4 + 6 + 50, then 50.
+    # The winner scores what the others held at the time: 3 + 4 + 6 + 50. Second place gets half.
     assert [(r.player, r.placement, r.score) for r in game.results()] == [
         (A, 1, 63),
-        (B, 2, 50),
+        (B, 2, 31),
         (C, 3, 0),
     ]
     refuses(game, ErrorCode.GAME_FINISHED, "draw", C)
@@ -412,10 +412,11 @@ def test_the_first_three_score() -> None:
     for player, card in [(A, "r1"), (B, "r2"), (C, "r3"), (D, "r4"), (E, "r6"), (D, "r5")]:
         play(game, player, card)
 
+    # 2 + 3 + 4 + 5 + 6 + 7 for the winner, then half and a quarter of it.
     assert [(r.player, r.score) for r in game.results()] == [
-        (A, 2 + 3 + 4 + 5 + 6 + 7),
-        (B, 3 + 4 + 5 + 6 + 7),
-        (C, 4 + 5 + 6 + 7),
+        (A, 27),
+        (B, 13),
+        (C, 6),
         (D, 0),
         (E, 0),
     ]

@@ -7,7 +7,7 @@ import { watch } from "../services/updates";
 import type { Game, Me, Room } from "../types/api";
 
 export type Screen =
-  | { name: "home" | "profile" | "leaderboard" | "complaint" }
+  | { name: "home" | "profile" | "leaderboard" | "rules" | "complaint" }
   | { name: "lobby"; roomId: string }
   | { name: "game"; gameId: string };
 

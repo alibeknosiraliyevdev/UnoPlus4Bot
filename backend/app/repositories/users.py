@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -35,6 +35,17 @@ async def save_user(
     user = (await db.scalars(query)).one()
     await db.execute(insert(UserStatistics).values(user_id=user.id).on_conflict_do_nothing())
     return user
+
+
+async def mark_rules_sent(db: AsyncSession, user_id: int) -> bool:
+    """Note that the user got the rules. False if they had them already."""
+    query = (
+        update(User)
+        .where(User.id == user_id, User.rules_sent_at.is_(None))
+        .values(rules_sent_at=func.now())
+        .returning(User.id)
+    )
+    return (await db.scalar(query)) is not None
 
 
 async def get_statistics(db: AsyncSession, user_id: int) -> UserStatistics:

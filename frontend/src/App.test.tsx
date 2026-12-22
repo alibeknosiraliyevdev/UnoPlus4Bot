@@ -826,6 +826,19 @@ test("the profile shows totals and past games", async () => {
   expect(screen.getByText("20.12.2026")).toBeTruthy();
 });
 
+test("the rules can be read from the home screen", async () => {
+  fakeServer({});
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Qoidalar" }));
+
+  expect(await screen.findByRole("heading", { name: "Qoidalar" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Rang tanlash +4" })).toBeTruthy();
+  expect(screen.getByText(/30 soniya/)).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Orqaga" }));
+  expect(await screen.findByRole("button", { name: "Qoidalar" })).toBeTruthy();
+});
+
 test("an empty leaderboard invites to play, and a failed one can be loaded again", async () => {
   fakeServer({ "GET /leaderboard": ["offline", { list: [] }] });
   render(<App />);

@@ -3,6 +3,9 @@
 How `backend/app/game_engine` plays classic UNO, including choices the classic rules leave open.
 A game is one round for 2 to 10 players.
 
+Players read the same rules in Uzbek in the bot (`/rules`) and on the Rules screen of the Mini App;
+change those too when a rule changes.
+
 ## Turn
 
 - Play a card that matches the color in play or the value of the top card, or play a wild card.

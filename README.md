@@ -47,12 +47,17 @@ Then fill in `.env`:
 | `/uno`         | Opens your room and gives an invitation   | Opens one shared room for the group |
 | `/profile`     | Your results                              | Same                              |
 | `/leaderboard` | Top 10 players                            | Same                              |
+| `/rules`       | The rules of the game                     | Same                              |
 | `/complaint`   | Sends a complaint to the admin            | Asks to write in private          |
 | `/help`        | Commands and how to play                  | Same                              |
 | `/complaints`  | Admin only: the latest complaints         |                                   |
 
 The "Shikoyatlar" button in the chat and in the Mini App does the same as `/complaint`. The bot can
 write to the admin only after the admin has pressed Start in it.
+
+The first time someone presses Start, even through an invitation link, the bot also sends the rules.
+After that they come with `/rules`, the "Qoidalar" button in the chat, or the "Qoidalar" screen of the
+Mini App.
 
 In a group, only its members can join the room and any of them can start the game. The bot announces in
 the group who joins, when a game starts and who wins. Telegram may hide the member list from the bot; if

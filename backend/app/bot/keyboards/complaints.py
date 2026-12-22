@@ -11,7 +11,8 @@ def _button(text: str) -> ReplyKeyboardMarkup:
 
 def menu() -> ReplyKeyboardMarkup:
     """Always under the text field of a private chat."""
-    return _button(texts.COMPLAINT_BUTTON)
+    buttons = [KeyboardButton(text=texts.COMPLAINT_BUTTON), KeyboardButton(text=texts.RULES_BUTTON)]
+    return ReplyKeyboardMarkup(keyboard=[buttons], resize_keyboard=True, is_persistent=True)
 
 
 def cancel() -> ReplyKeyboardMarkup:

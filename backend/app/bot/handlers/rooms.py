@@ -10,6 +10,7 @@ from app.bot.keyboards import rooms as keyboards
 from app.bot.services.links import invitation_link
 from app.bot.services.membership import join_by_code
 from app.bot.services.notifications import notify_player_joined
+from app.bot.services.welcome import send_rules_once
 from app.database import Sessions
 from app.models import User
 from app.repositories.rooms import move_group_rooms
@@ -52,6 +53,7 @@ async def handle_invitation(
         return
     keyboard = keyboards.play(web_app_url)
     await message.answer(texts.joined(info, info.is_new), reply_markup=keyboard)
+    await send_rules_once(message, user, sessions)
     if info.is_new:
         await notify_player_joined(bot, info, user, owner)
 

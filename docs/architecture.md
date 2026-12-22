@@ -104,6 +104,15 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
 - When the bot knows the app's address, it puts a button that opens it next to the text field and under
   its messages in private chats.
 
+### Rules
+
+- The bot sends the rules on a user's first Start in a private chat, the plain one or one from an
+  invitation link. `users.rules_sent_at` marks that it was done; users who were there before it existed
+  count as having had them.
+- The rules are written three times: here in `docs/game-rules.md` for developers, in `RULES` of
+  `backend/app/bot/texts.py` and on the Rules screen of the Mini App for players. A change to the
+  rules changes all three.
+
 ### Complaints
 
 - A complaint from the bot or from `POST /complaints` is saved first and then sent to the Telegram user in
@@ -231,6 +240,7 @@ erDiagram
         text first_name
         text last_name
         text photo_url
+        timestamptz rules_sent_at "on the first Start"
         timestamptz created_at
         timestamptz updated_at
     }

@@ -7,6 +7,7 @@ import { Home } from "./pages/Home";
 import { Leaderboard } from "./pages/Leaderboard";
 import { Lobby } from "./pages/Lobby";
 import { Profile } from "./pages/Profile";
+import { Rules } from "./pages/Rules";
 import { useApp } from "./store/app";
 
 const SCREENS = {
@@ -15,6 +16,7 @@ const SCREENS = {
   game: GameTable,
   profile: Profile,
   leaderboard: Leaderboard,
+  rules: Rules,
   complaint: Complaint,
 };
 

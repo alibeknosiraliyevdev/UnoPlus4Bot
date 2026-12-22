@@ -25,9 +25,18 @@ class Client:
         self.dispatcher: Dispatcher = create_dispatcher(sessions, ADMIN)
 
     async def send(
-        self, sender: int, text: str | None, *, group: bool = False, is_bot: bool = False
+        self,
+        sender: int,
+        text: str | None,
+        *,
+        group: bool = False,
+        is_bot: bool = False,
+        with_rules: bool = False,
     ) -> list[tuple[object, str]]:
-        """Return the (chat, text) pairs sent in response."""
+        """Return the (chat, text) pairs sent in response.
+
+        The rules a newcomer gets are left out, unless `with_rules` is set.
+        """
         self.telegram.sent.clear()
         message = Message(
             message_id=1,
@@ -37,12 +46,18 @@ class Client:
             text=text,
         )
         await self.dispatcher.feed_update(self.bot, Update(update_id=1, message=message))
-        return [(sent.chat_id, sent.text) for sent in self.telegram.sent]
+        replies = [(sent.chat_id, sent.text) for sent in self.telegram.sent]
+        return [r for r in replies if with_rules or r[1] != texts.RULES]
 
     def menu_button(self) -> str | None:
-        """The button under the text field that the last message put there."""
+        """The first button under the text field that the last message put there."""
         markup = self.telegram.sent[-1].reply_markup
         return markup.keyboard[0][0].text if isinstance(markup, ReplyKeyboardMarkup) else None
+
+    def menu_buttons(self) -> list[str]:
+        markup = self.telegram.sent[-1].reply_markup
+        assert isinstance(markup, ReplyKeyboardMarkup)
+        return [button.text for row in markup.keyboard for button in row]
 
     def button_url(self) -> str:
         markup = self.telegram.sent[0].reply_markup
@@ -66,6 +81,29 @@ def find_code(text: str) -> str:
 async def count_users(sessions: Sessions) -> int:
     async with sessions() as db:
         return await db.scalar(select(func.count()).select_from(DbUser)) or 0
+
+
+async def test_a_newcomer_gets_the_rules_once(client: Client) -> None:
+    first = await client.send(ALI, "/start", with_rules=True)
+    assert first == [(ALI, texts.START), (ALI, texts.RULES)]
+    assert client.menu_buttons() == [texts.COMPLAINT_BUTTON, texts.RULES_BUTTON]
+
+    assert await client.send(ALI, "/start", with_rules=True) == [(ALI, texts.START)]
+
+
+async def test_a_guest_from_an_invitation_gets_the_rules(client: Client) -> None:
+    [(_, text)] = await client.send(ALI, "/uno")
+    replies = await client.send(VALI, f"/start {find_code(text)}", with_rules=True)
+
+    assert (VALI, texts.RULES) in replies
+
+
+@pytest.mark.parametrize("command", ["/rules", texts.RULES_BUTTON])
+async def test_rules_on_request(client: Client, command: str) -> None:
+    await client.send(ALI, "/start")
+
+    assert await client.send(ALI, command, with_rules=True) == [(ALI, texts.RULES)]
+    assert await client.send(ALI, "/rules", group=True, with_rules=True) == [(GROUP, texts.RULES)]
 
 
 @pytest.mark.parametrize(("command", "reply"), [("/start", texts.START), ("/help", texts.HELP)])

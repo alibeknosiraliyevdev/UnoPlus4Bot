@@ -1,5 +1,7 @@
 """Users, their totals and achievements."""
 
+from datetime import datetime
+
 from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,6 +17,8 @@ class User(TimestampMixin, Base):
     last_name: Mapped[str | None] = mapped_column(Text)
     username: Mapped[str | None] = mapped_column(Text)
     photo_url: Mapped[str | None] = mapped_column(Text)
+    # When the bot sent the rules, which it does on the first /start.
+    rules_sent_at: Mapped[datetime | None]
 
 
 class UserStatistics(TimestampMixin, Base):

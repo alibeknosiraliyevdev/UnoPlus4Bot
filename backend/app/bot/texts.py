@@ -14,6 +14,7 @@ COMMANDS = {
     "uno": "o'yin xonasini ochish",
     "profile": "mening natijalarim",
     "leaderboard": "eng yaxshi o'yinchilar",
+    "rules": "o'yin qoidalari",
     "complaint": "adminga shikoyat yuborish",
     "help": "yordam",
 }
@@ -42,6 +43,47 @@ PLAY_AGAIN_BUTTON = "Qayta o'ynash"
 MENU_BUTTON = "O'ynash"
 
 COMPLAINT_BUTTON = "Shikoyatlar"
+RULES_BUTTON = "Qoidalar"
+
+# Keep in step with docs/game-rules.md and the Rules screen of the Mini App.
+RULES = (
+    "UNO qoidalari\n"
+    "\n"
+    "Maqsad: kartalaringizdan birinchi bo'lib qutulish. 2 tadan 10 tagacha o'yinchi "
+    "qatnashadi, har biriga 7 ta karta beriladi.\n"
+    "\n"
+    "Yurish\n"
+    "• Stoldagi karta bilan rangi yoki qiymati bir xil kartani tashlang. Rang tanlash "
+    "kartalarini istalgan paytda tashlash mumkin.\n"
+    "• Yoki bitta karta oling. U mos kelsa, darhol tashlashingiz yoki o'zingizda "
+    "qoldirishingiz mumkin. Mos karta bo'lsa ham, olishingiz mumkin.\n"
+    "\n"
+    "Maxsus kartalar\n"
+    "• O'tkazib yuborish: keyingi o'yinchi navbatini yo'qotadi.\n"
+    "• Teskari yo'nalish: navbat aksincha yuradi. Ikki kishida o'tkazib yuborishdek ishlaydi.\n"
+    "• +2: keyingi o'yinchi 2 ta karta oladi yoki ustiga +2 yoki +4 tashlaydi.\n"
+    "• Rang tanlash: keyingi rangni siz tanlaysiz.\n"
+    "• Rang tanlash +4: rangni siz tanlaysiz, keyingi o'yinchi 4 ta karta oladi yoki ustiga "
+    "+4 tashlaydi.\n"
+    "+2 va +4 lar qo'shilib boradi: javob bera olmagan o'yinchi hammasini oladi va navbatini "
+    "yo'qotadi.\n"
+    "\n"
+    "UNO\n"
+    'Oxiridan bitta oldingi kartangizni tashlayotganda "UNO!" tugmasini bosing. Unutsangiz '
+    "va boshqalar sizni tutib olsa, 1 ta karta olasiz.\n"
+    "\n"
+    "Vaqt\n"
+    "• Har bir yurishga 30 soniya beriladi. Ulgurmasangiz, bitta karta olasiz va navbat o'tadi.\n"
+    "• Ketma-ket 3 marta yurmagan o'yinchi chiqariladi. Navbatini o'tkazib yuborgan "
+    "o'yinchini boshqalar ovoz berib ham chiqarishi mumkin.\n"
+    "• O'yindan chiqib ketish mag'lubiyat hisoblanadi.\n"
+    "\n"
+    "O'yin oxiri\n"
+    "• Kartasi birinchi tugagan o'yinchi g'olib bo'ladi. Qolganlar bitta o'yinchi qolguncha "
+    "keyingi o'rinlar uchun o'ynaydi.\n"
+    "• G'olib boshqalar qo'lida qolgan kartalar ochkosini oladi: raqamli karta o'z "
+    "raqamicha, maxsus kartalar 20, rang tanlash kartalari 50 ochko."
+)
 CANCEL_BUTTON = "Bekor qilish"
 WRITE_COMPLAINT = "Shikoyatingizni bitta xabarda yozing. U adminga yuboriladi."
 COMPLAINT_NOT_TEXT = "Iltimos, shikoyatni matn ko'rinishida yozing."

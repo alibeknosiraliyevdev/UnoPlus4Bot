@@ -92,7 +92,7 @@ export function Rules() {
         <Points
           items={[
             "Kartasi birinchi tugagan o'yinchi g'olib bo'ladi. Qolganlar bitta o'yinchi qolguncha keyingi o'rinlar uchun o'ynaydi.",
-            "G'olib boshqalar qo'lida qolgan kartalar ochkosini oladi: raqamli karta o'z raqamicha, maxsus kartalar 20, rang tanlash kartalari 50 ochko.",
+            "Birinchi, ikkinchi va uchinchi bo'lib kartasi tugagan o'yinchilar o'sha paytda hali o'ynayotganlar qo'lidagi kartalar ochkosini oladi: raqamli karta o'z raqamicha, maxsus kartalar 20, rang tanlash kartalari 50 ochko. Oxirgi o'yinchi ochko olmaydi.",
           ]}
         />
       </Section>

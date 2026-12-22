@@ -167,7 +167,7 @@ async def go_out(sessions: Sessions, game_id: str, player: int) -> None:
             "hands": hands,
             "draw_pile": draw_pile,
             "finished": [player],
-            "winner_score": 40,
+            "scores": [40],
         }
 
 

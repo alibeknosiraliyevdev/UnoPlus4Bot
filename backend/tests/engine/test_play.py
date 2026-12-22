@@ -396,14 +396,29 @@ def test_game_goes_on_until_one_player_has_cards() -> None:
     refuses(game, ErrorCode.NOBODY_TO_CATCH, "catch_uno", A)
     assert play(game, B, "r4") == [EventType.PLAYED, EventType.WENT_OUT, EventType.FINISHED]
 
-    # The winner scores what the others held at the time: 3 + 4 + 6 + 50.
+    # Each scores what those still playing held at the time: 3 + 4 + 6 + 50, then 50.
     assert [(r.player, r.placement, r.score) for r in game.results()] == [
         (A, 1, 63),
-        (B, 2, 0),
+        (B, 2, 50),
         (C, 3, 0),
     ]
     refuses(game, ErrorCode.GAME_FINISHED, "draw", C)
     refuses(game, ErrorCode.GAME_FINISHED, "timeout")
+
+
+def test_the_first_three_score() -> None:
+    D, E = 4, 5
+    game = make_game("r1", "r2", "r3", "r4 r5", "r6 r7")
+    for player, card in [(A, "r1"), (B, "r2"), (C, "r3"), (D, "r4"), (E, "r6"), (D, "r5")]:
+        play(game, player, card)
+
+    assert [(r.player, r.score) for r in game.results()] == [
+        (A, 2 + 3 + 4 + 5 + 6 + 7),
+        (B, 3 + 4 + 5 + 6 + 7),
+        (C, 4 + 5 + 6 + 7),
+        (D, 0),
+        (E, 0),
+    ]
 
 
 @pytest.mark.parametrize(("last", "drawn"), [("rd", 2), ("w4", 4), ("w", 0), ("rs", 0)])

@@ -7,7 +7,7 @@ from random import Random
 import pytest
 
 from app.game_engine import ErrorCode, GameRuleError, Phase, UnoGame, Value
-from engine.helpers import A, B, Color, card_id, make_game, play
+from engine.helpers import A, B, C, Color, card_id, make_game, play
 
 
 def act_randomly(game: UnoGame, rng: Random) -> None:
@@ -93,12 +93,27 @@ def test_game_waiting_for_a_challenge_continues_after_the_rules_changed() -> Non
 
 def test_game_finished_under_the_old_rules_keeps_its_standings() -> None:
     saved = make_game("w r5", "r1", "r2 r3", "").to_dict()
-    del saved["finished"], saved["winner_score"]
+    del saved["finished"], saved["scores"]
     saved |= {"phase": "finished", "winner": 4}
 
     restored = UnoGame.from_dict(saved)
 
     assert [(r.player, r.score) for r in restored.results()] == [(4, 61), (2, 0), (3, 0), (1, 0)]
+
+
+def test_game_saved_while_only_the_winner_scored_keeps_the_score() -> None:
+    game = make_game("r1", "r3 r4", "r6 w")
+    play(game, A, "r1")
+    saved = game.to_dict()
+    del saved["scores"]
+    saved["winner_score"] = 63
+
+    restored = UnoGame.from_dict(saved)
+    play(restored, B, "r3")
+    play(restored, C, "r6")
+    play(restored, B, "r4")
+
+    assert [r.score for r in restored.results()] == [63, 50, 0]
 
 
 def test_damaged_save_is_rejected() -> None:

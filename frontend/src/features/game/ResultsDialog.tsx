@@ -19,12 +19,12 @@ export function ResultsDialog({ game, myId, busy, mode, isClosed, onPlayAgain, o
   const winner = results[0];
   return (
     <Dialog title={winner?.user_id === myId ? "Siz yutdingiz!" : `${winner?.name} yutdi`}>
-      <p className="mb-3">G'olib {winner?.score} ochko oldi.</p>
       <ol className="mb-5 divide-y divide-panel">
         {results.map((result) => (
           <li key={result.user_id} className="flex gap-3 py-2">
             <span className="w-6 font-display">{result.placement}</span>
-            {result.name}
+            <span className="flex-1">{result.name}</span>
+            {result.score > 0 && <span className="text-muted">+{result.score} ochko</span>}
           </li>
         ))}
       </ol>

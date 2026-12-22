@@ -19,7 +19,7 @@ from app.game_engine.rules import (
     GameRuleError,
     is_playable,
 )
-from app.game_engine.scoring import PlayerResult, hand_points, standings
+from app.game_engine.scoring import SCORING_PLACES, PlayerResult, hand_points, standings
 from app.game_engine.turn_manager import seat_after
 
 
@@ -81,7 +81,8 @@ class UnoGame:
     pending_draw: int = 0
     # Players in the order of their places. The last one is added when the game ends.
     finished: list[int] = field(default_factory=list)
-    winner_score: int = 0
+    # Points of those who scored, in the order of `finished`.
+    scores: list[int] = field(default_factory=list)
     left: list[int] = field(default_factory=list)  # players who left while they had cards, in order
     rng: Random = field(default_factory=SystemRandom, repr=False, compare=False)
 
@@ -157,7 +158,7 @@ class UnoGame:
         """Final standings, winner first."""
         if self.phase is not Phase.FINISHED:
             raise ValueError("the game is not finished")
-        return standings(self.finished, self.winner_score, self.left)
+        return standings(self.finished, self.scores, self.left)
 
     def view_for(self, player: int) -> PlayerView:
         self._require_player(player)
@@ -363,7 +364,7 @@ class UnoGame:
             "uno_pending": self.uno_pending,
             "pending_draw": self.pending_draw,
             "finished": list(self.finished),
-            "winner_score": self.winner_score,
+            "scores": list(self.scores),
             "left": list(self.left),
         }
 
@@ -381,12 +382,14 @@ class UnoGame:
             player: [DECK[card_id] for card_id in hand]
             for player, hand in zip(data["players"], data["hands"], strict=True)
         }
-        finished, winner_score = list(data.get("finished", [])), data.get("winner_score", 0)
+        finished = list(data.get("finished", []))
+        # Saved while only the winner scored.
+        scores = data.get("scores", [data.get("winner_score", 0)] if finished else [])
         if data.get("winner") is not None:
             # Saved when a game ended with its first winner and the cards left ranked the others.
             points = {player: hand_points(hand) for player, hand in hands.items()}
             finished = sorted(hands, key=lambda p: (p != data["winner"], points[p]))
-            winner_score = sum(points.values()) - points[data["winner"]]
+            scores = [sum(points.values()) - points[data["winner"]]]
         return cls(
             players=list(data["players"]),
             hands=hands,
@@ -402,7 +405,7 @@ class UnoGame:
             uno_pending=data["uno_pending"],
             pending_draw=pending_draw,
             finished=finished,
-            winner_score=winner_score,
+            scores=scores,
             left=list(data["left"]),
             rng=rng or SystemRandom(),
         )
@@ -488,9 +491,12 @@ class UnoGame:
         return max(Color, key=lambda color: counts[color])
 
     def _go_out(self, player: int) -> list[Event]:
-        """Give a player without cards their place. The first one wins the points of the others."""
-        if not self.finished:
-            self.winner_score = sum(hand_points(hand) for hand in self.hands.values())
+        """Give a player without cards their place.
+
+        The first ones win the points in the hands of those still playing.
+        """
+        if len(self.finished) < SCORING_PLACES:
+            self.scores.append(sum(hand_points(self.hands[other]) for other in self.active_players))
         self.finished.append(player)
         return [Event(EventType.WENT_OUT, player, {"place": len(self.finished)})]
 

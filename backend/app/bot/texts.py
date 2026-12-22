@@ -79,8 +79,9 @@ RULES = (
     "O'yin oxiri\n"
     "• Kartasi birinchi tugagan o'yinchi g'olib bo'ladi. Qolganlar bitta o'yinchi qolguncha "
     "keyingi o'rinlar uchun o'ynaydi.\n"
-    "• G'olib boshqalar qo'lida qolgan kartalar ochkosini oladi: raqamli karta o'z "
-    "raqamicha, maxsus kartalar 20, rang tanlash kartalari 50 ochko."
+    "• Birinchi, ikkinchi va uchinchi bo'lib kartasi tugagan o'yinchilar o'sha paytda hali "
+    "o'ynayotganlar qo'lidagi kartalar ochkosini oladi: raqamli karta o'z raqamicha, maxsus "
+    "kartalar 20, rang tanlash kartalari 50 ochko. Oxirgi o'yinchi ochko olmaydi."
 )
 CANCEL_BUTTON = "Bekor qilish"
 WRITE_COMPLAINT = "Shikoyatingizni bitta xabarda yozing. U adminga yuboriladi."
@@ -188,7 +189,10 @@ def complaint(complaint: Complaint, user: User) -> str:
 def game_finished(standings: Sequence[tuple[User, GameResult]], can_replay: bool) -> str:
     """`standings` has the winner first."""
     winner, result = standings[0]
-    lines = [f"{r.placement}. {user.first_name}" for user, r in standings]
+    lines = [
+        f"{r.placement}. {user.first_name}" + (f" (+{r.score} ochko)" if r.score else "")
+        for user, r in standings
+    ]
     return "\n".join(
         [
             f"O'yin tugadi! G'olib: {winner.first_name} (+{result.score} ochko)",
@@ -236,7 +240,8 @@ def activity_report(report: ActivityReport, *, daily: bool = False) -> str:
             f"{len(report.days)} kunda faol bo'lganlar: {report.active}",
             f"Jami foydalanuvchilar: {report.users}",
             "",
-            "Faol: botga yozgan yoki Mini App'ni ochgan. Yangi: birinchi marta kelgan. "
+            "Faol: botga yozgan yoki Mini App'ni ochgan. "
+            "Yangi: birinchi marta kelgan. "
             "O'yin: boshlangan o'yinlar.",
         ]
     )

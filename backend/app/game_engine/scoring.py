@@ -29,16 +29,21 @@ def hand_points(hand: Iterable[Card]) -> int:
     return sum(card_points(card) for card in hand)
 
 
-def standings(
-    finished: Sequence[int], winner_score: int, left: Sequence[int] = ()
-) -> list[PlayerResult]:
-    """Rank the players in the order they got rid of their cards. Only the winner scores.
+# The first three to get rid of their cards score.
+SCORING_PLACES = 3
 
-    Those who left the game (listed in the order they left) come last: the first to leave gets the
-    last place.
+
+def standings(
+    finished: Sequence[int], scores: Sequence[int], left: Sequence[int] = ()
+) -> list[PlayerResult]:
+    """Rank the players in the order they got rid of their cards.
+
+    `scores` holds what the first ones won, in the same order; everyone after them gets 0. Those
+    who left the game (listed in the order they left) come last: the first to leave gets the last
+    place.
     """
     order = [*finished, *reversed(left)]
     return [
-        PlayerResult(player, place, winner_score if place == 1 else 0)
+        PlayerResult(player, place, scores[place - 1] if place <= len(scores) else 0)
         for place, player in enumerate(order, start=1)
     ]

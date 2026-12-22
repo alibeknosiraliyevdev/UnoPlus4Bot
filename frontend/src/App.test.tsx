@@ -605,7 +605,7 @@ test("leaving asks first", async () => {
 
 const RESULTS = [
   { user_id: 2, name: "Vali", placement: 1, score: 45 },
-  { user_id: 1, name: "Ali", placement: 2, score: 0 },
+  { user_id: 1, name: "Ali", placement: 2, score: 12 },
   { user_id: 9, name: "Sobir", placement: 3, score: 0 },
 ];
 
@@ -615,6 +615,11 @@ test("friends can play again in the same room", async () => {
   await openGame(FINISHED, { "WATCH /rooms/room": makeRoom() });
   const dialog = screen.getByRole("dialog", { name: "Vali yutdi" });
   expect(within(dialog).getByText("Sobir")).toBeTruthy();
+  // Those who scored show it; the last one did not.
+  expect(within(dialog).getAllByText(/ochko$/).map((score) => score.textContent)).toEqual([
+    "+45 ochko",
+    "+12 ochko",
+  ]);
 
   fireEvent.click(button("Qayta o'ynash"));
 

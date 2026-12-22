@@ -49,24 +49,25 @@ def _local_day(moment: ColumnElement[datetime]) -> ColumnElement[date]:
 
 
 async def _count_per_day(
-    db: AsyncSession, day: ColumnElement[date], first: date
+    db: AsyncSession, day: ColumnElement[date], first: date, last: date
 ) -> dict[date, int]:
-    query = select(day, func.count()).where(day >= first).group_by(day)
+    query = select(day, func.count()).where(day.between(first, last)).group_by(day)
     return {row[0]: row[1] for row in await db.execute(query)}
 
 
-async def get_report(db: AsyncSession, days: int = 7) -> ActivityReport:
-    last = today()
+async def get_report(db: AsyncSession, days: int = 7, last: date | None = None) -> ActivityReport:
+    """The `days` days up to `last`, today unless given."""
+    last = last or today()
     first = last - timedelta(days=days - 1)
-    active = await _count_per_day(db, UserActivity.day.expression, first)
-    new = await _count_per_day(db, _local_day(User.created_at.expression), first)
-    games = await _count_per_day(db, _local_day(Game.started_at.expression), first)
+    active = await _count_per_day(db, UserActivity.day.expression, first, last)
+    new = await _count_per_day(db, _local_day(User.created_at.expression), first, last)
+    games = await _count_per_day(db, _local_day(Game.started_at.expression), first, last)
     counts = [
         DayCounts(day, active.get(day, 0), new.get(day, 0), games.get(day, 0))
         for day in (last - timedelta(days=n) for n in range(days))
     ]
     everyone = select(func.count(func.distinct(UserActivity.user_id))).where(
-        UserActivity.day >= first
+        UserActivity.day.between(first, last)
     )
     return ActivityReport(
         days=counts,

@@ -64,6 +64,9 @@ then copies it to every user, about 20 a second, and reports how many it reached
 the bot, or only opened the Mini App and never pressed Start, cannot get it. The admin's menu lists
 these commands after the admin has pressed Start in the bot and the bot has restarted.
 
+Every morning at 09:00 Uzbek time the bot also sends the admin the same numbers, from yesterday back
+over 7 days. If the server was down at 09:00, the report comes when it is back up.
+
 The first time someone presses Start, even through an invitation link, the bot also sends the rules.
 After that they come with `/rules`, the "Qoidalar" button in the chat, or the "Qoidalar" screen of the
 Mini App.

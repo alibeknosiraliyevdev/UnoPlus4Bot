@@ -11,6 +11,7 @@ from app.models.game import (
     GameStatus,
     RemovalVote,
 )
+from app.models.report import DailyReport
 from app.models.room import (
     GamePlayer,
     GameRoom,
@@ -24,6 +25,7 @@ from app.models.user import User, UserAchievement, UserActivity, UserStatistics
 __all__ = [
     "Base",
     "Complaint",
+    "DailyReport",
     "Game",
     "GameHistory",
     "GameMessage",

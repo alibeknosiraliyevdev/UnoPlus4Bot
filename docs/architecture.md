@@ -121,6 +121,10 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
 - `/broadcast` copies the admin's message with `copyMessage` in the handler itself, one user at a time
   with a short pause. aiogram handles updates as tasks, so the bot keeps answering meanwhile. When
   Telegram asks to slow down, it waits as long as asked. A restart in the middle stops the rest.
+- The API process that runs the bot (`RUN_BOT`) also sends the morning report when `ADMIN_ID` is set.
+  Once a minute it checks whether it is past 09:00 in Uzbekistan and today's row in `daily_reports`
+  is missing. It adds the row and sends in one transaction, so a failed send is tried again a minute
+  later and two processes never both send. An admin who blocked the bot is not asked again that day.
 
 ### Complaints
 
@@ -253,6 +257,10 @@ erDiagram
         timestamptz rules_sent_at "on the first Start"
         timestamptz created_at
         timestamptz updated_at
+    }
+    daily_reports {
+        date day PK "in Uzbek time"
+        timestamptz sent_at
     }
     user_activity {
         bigint user_id PK, FK

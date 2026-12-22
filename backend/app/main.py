@@ -16,6 +16,7 @@ from app.api.errors import register_error_handlers
 from app.api.mini_app import MINI_APP, MiniApp
 from app.api.v1 import router
 from app.bot.main import keep_receiving_updates
+from app.bot.services.daily_report import run_daily_reports
 from app.config import ApiSettings, DatabaseSettings
 from app.database import create_sessions
 from app.realtime import websocket
@@ -58,6 +59,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.info("RUN_BOT is %s", "on" if settings.run_bot else "off")
         if settings.run_bot:
             background.append(asyncio.create_task(keep_receiving_updates(bot, sessions, settings)))
+            if settings.admin_id is not None:
+                reports = run_daily_reports(bot, sessions, settings.admin_id)
+                background.append(asyncio.create_task(reports))
         yield
         for task in background:
             task.cancel()

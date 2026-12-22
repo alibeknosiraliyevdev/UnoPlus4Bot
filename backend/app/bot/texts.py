@@ -216,15 +216,20 @@ def broadcast_done(sent: int, failed: int) -> str:
     return text
 
 
-def activity_report(report: ActivityReport) -> str:
-    """Day by day, today first."""
+def activity_report(report: ActivityReport, *, daily: bool = False) -> str:
+    """Day by day, newest first: today, or yesterday in the morning report."""
     lines = []
     for n, counts in enumerate(report.days):
-        day = f"Bugun, {counts.day:%d.%m}" if n == 0 else f"{counts.day:%d.%m}"
+        day = (
+            f"{'Kecha' if daily else 'Bugun'}, {counts.day:%d.%m}"
+            if n == 0
+            else f"{counts.day:%d.%m}"
+        )
         lines.append(f"{day}: faol {counts.active}, yangi {counts.new}, o'yin {counts.games}")
+    title = "Kunlik hisobot" if daily else "Statistika"
     return "\n".join(
         [
-            "Statistika, O'zbekiston vaqti bilan",
+            f"{title}, O'zbekiston vaqti bilan",
             "",
             *lines,
             "",

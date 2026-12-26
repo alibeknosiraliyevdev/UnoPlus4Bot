@@ -84,6 +84,12 @@ body {
   animation: pick-up 260ms ease-out;
 }
 
+/* Whoever is speaking in the voice chat. */
+.speaking {
+  outline: 3px solid var(--color-yellow);
+  outline-offset: 3px;
+}
+
 /* Something a player says pops up next to them. */
 @keyframes pop {
   from {

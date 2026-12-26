@@ -9,6 +9,7 @@ import { ColorDialog } from "../features/game/ColorDialog";
 import { Hand } from "../features/game/Hand";
 import { Opponents } from "../features/game/Opponents";
 import { ResultsDialog } from "../features/game/ResultsDialog";
+import { VoiceControls } from "../features/voice/VoiceControls";
 import { useBubbles } from "../hooks/useBubbles";
 import { useSecondsLeft } from "../hooks/useSecondsLeft";
 import { useUnoShouts } from "../hooks/useUnoShouts";
@@ -134,14 +135,16 @@ export function GameTable() {
     >
       <div className="flex items-center justify-between px-4 pt-2">
         <p aria-label={game.direction === 1 ? "Yo'nalish: o'ngga" : "Yo'nalish: chapga"}>
-          Yo'nalish <span aria-hidden="true">{game.direction === 1 ? "⟶" : "⟵"}</span>
+          <span className="max-[25rem]:hidden">Yo'nalish </span>
+          <span aria-hidden="true">{game.direction === 1 ? "⟶" : "⟵"}</span>
         </p>
         <div className="-mr-2 flex">
+          {room && <VoiceControls room={room} players={game.players} myId={me.id} onTable />}
           <button
             type="button"
             onClick={() => setChatOpen(true)}
             aria-label={unread ? `Chat, ${unread} ta yangi xabar` : "Chat"}
-            className="flex min-h-11 items-center gap-1.5 px-3 font-semibold"
+            className="flex min-h-11 items-center gap-1.5 px-2 font-semibold"
           >
             Chat
             {unread > 0 && (
@@ -280,6 +283,7 @@ export function GameTable() {
           }
           mode={room?.mode}
           isClosed={room?.status === "closed"}
+          voice={room && <VoiceControls room={room} players={game.players} myId={me.id} />}
         />
       )}
     </main>

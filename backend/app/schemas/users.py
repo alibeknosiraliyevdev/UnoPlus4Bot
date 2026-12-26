@@ -37,6 +37,7 @@ class LoginResult(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: Me
+    voice_chat: bool = Field(description="Whether friends can talk to each other in their rooms")
 
 
 class Statistics(BaseModel):

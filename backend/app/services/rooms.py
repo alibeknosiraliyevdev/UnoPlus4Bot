@@ -203,10 +203,13 @@ async def _give_up_seat(db: AsyncSession, room: GameRoom, member: GamePlayer) ->
     await queries.announce(db, room)
 
 
-async def vote_to_remove(db: AsyncSession, game_id: UUID, voter_id: int, target_id: int) -> None:
+async def vote_to_remove(
+    db: AsyncSession, game_id: UUID, voter_id: int, target_id: int
+) -> UUID | None:
     """Vote to send away the current player, who has missed a turn and is missing another.
 
     When more than half of the others agree, the player leaves the room, as after missing turns.
+    Return the room they left, if so.
     """
     state, room = await lock_game(db, game_id)
     check_access(state, voter_id)
@@ -224,9 +227,10 @@ async def vote_to_remove(db: AsyncSession, game_id: UUID, voter_id: int, target_
     )
     if len(count.voters | {voter_id}) >= count.needed:
         await leave_room(db, room.id, target_id)
-    else:
-        await db.flush()
-        await queries.announce(db, room)
+        return room.id
+    await db.flush()
+    await queries.announce(db, room)
+    return None
 
 
 async def end_turn(db: AsyncSession, game_id: UUID) -> None:

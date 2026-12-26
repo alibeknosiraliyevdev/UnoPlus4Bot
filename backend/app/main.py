@@ -57,6 +57,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             asyncio.create_task(run_notices(sessions, bot)),
         ]
         logger.info("RUN_BOT is %s", "on" if settings.run_bot else "off")
+        logger.info("Voice chat is %s", "on" if settings.voice_server else "off")
         if settings.run_bot:
             background.append(asyncio.create_task(keep_receiving_updates(bot, sessions, settings)))
             if settings.admin_id is not None:

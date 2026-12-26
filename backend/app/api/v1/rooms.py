@@ -4,7 +4,7 @@ from aiogram import Bot
 from fastapi import APIRouter, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import CurrentUser, Db, TelegramBot
+from app.api.dependencies import AppSettings, CurrentUser, Db, TelegramBot
 from app.api.v1.games import describe_game
 from app.bot.services.links import invitation_link
 from app.bot.services.membership import join_by_code
@@ -15,10 +15,13 @@ from app.schemas.chat import MessageOut, NewMessage
 from app.schemas.games import GameOut, seconds_until
 from app.schemas.rooms import JoinRoom, RemovePlayer, Room, RoomPlayer, RoomPreview
 from app.schemas.users import PublicUser
+from app.schemas.voice import VoiceAccess
 from app.services import rooms
 from app.services.chat import get_room_messages, send_room_message
 from app.services.errors import RoomError, RoomErrorCode
 from app.services.games import start_game
+from app.services.livekit import end_access
+from app.services.voice import give_access
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
@@ -114,18 +117,44 @@ async def join_room(
 
 
 @router.post("/{room_id}/leave", status_code=204)
-async def leave_room(room_id: UUID, user: CurrentUser, db: Db) -> None:
+async def leave_room(
+    room_id: UUID,
+    user: CurrentUser,
+    db: Db,
+    settings: AppSettings,
+    background: BackgroundTasks,
+) -> None:
     """Leave the room. During a game this also forfeits the game."""
     await rooms.leave_room(db, room_id, user.id)
+    background.add_task(end_access, settings.voice_server, room_id, user.id)
 
 
 @router.post("/{room_id}/remove", status_code=204)
-async def remove_player(room_id: UUID, body: RemovePlayer, user: CurrentUser, db: Db) -> None:
+async def remove_player(
+    room_id: UUID,
+    body: RemovePlayer,
+    user: CurrentUser,
+    db: Db,
+    settings: AppSettings,
+    background: BackgroundTasks,
+) -> None:
     """Send a player away. Only the owner can, while no game is on, and not in quick rooms.
 
     The player cannot join this room again.
     """
     await rooms.remove_player(db, room_id, user.id, body.user_id)
+    background.add_task(end_access, settings.voice_server, room_id, body.user_id)
+
+
+@router.post("/{room_id}/voice")
+async def join_voice_chat(
+    room_id: UUID, user: CurrentUser, db: Db, settings: AppSettings
+) -> VoiceAccess:
+    """Get into the voice chat of a private or group room, before, during and after games."""
+    server = settings.voice_server
+    token = await give_access(db, server, room_id, user.id)
+    assert server  # or there would be no access
+    return VoiceAccess(url=server.url, token=token)
 
 
 @router.post("/{room_id}/messages", status_code=204)

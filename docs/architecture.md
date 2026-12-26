@@ -178,6 +178,22 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   are deleted when the room closes. A game has its own chat. A message counts as a change of the room,
   so a room where people talk does not close for being idle.
 
+### Voice chat
+
+- Players of private and group rooms can talk before, during and after games. Quick rooms, where
+  strangers meet, have no voice chat. Without the `LIVEKIT_*` settings nobody sees it.
+- The voices go through LiveKit, because phones connected directly to each other would need a relay
+  server anyway and could not serve ten people. Our server only decides who gets in:
+  `POST /rooms/{id}/voice` gives someone seated in the room a token for that room, valid for 2 minutes,
+  with which they may listen and use their microphone and nothing else.
+- Leaving, being removed by the owner and being voted out also disconnect the player at LiveKit and
+  revoke the token. After missed turns only the app disconnects: that player was away anyway.
+- The app connects only when the player touches "Ovoz", since LiveKit counts the minutes of everyone
+  connected. It loads the LiveKit library then too. The others learn of it from a chat message.
+- The connection belongs to the room, not to a screen, so it lasts from the lobby through all games.
+  It ends as soon as the player is on another screen.
+- Trouble with LiveKit or the microphone shows a message and never stops the game.
+
 ## Directory structure
 
 `*` marks what exists now. Other folders are created in the phase that fills them.
@@ -212,6 +228,7 @@ backend/
 frontend/
   src/pages/           * one component per screen
   src/features/game/   * parts of the game table
+  src/features/voice/  * voice chat controls
   src/components/      * cards, buttons, dialogs
   src/store/           * state and everything that changes it
   src/services/        * API client, Telegram, texts

@@ -23,4 +23,6 @@ async def sign_in(body: TelegramLogin, db: Db, settings: AppSettings) -> LoginRe
     )
     await note_activity(db, user.id)
     token = create_session_token(user.id, settings.jwt_secret.get_secret_value())
-    return LoginResult(access_token=token, user=Me.of(user))
+    return LoginResult(
+        access_token=token, user=Me.of(user), voice_chat=settings.voice_server is not None
+    )

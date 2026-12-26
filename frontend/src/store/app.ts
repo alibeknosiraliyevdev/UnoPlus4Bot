@@ -15,6 +15,7 @@ interface AppState {
   status: "loading" | "outside-telegram" | "failed" | "ready";
   failure: string;
   me: Me | null;
+  hasVoiceChat: boolean;
   screen: Screen;
   room: Room | null;
   game: Game | null;
@@ -111,6 +112,7 @@ export const useApp = create<AppState>()((set, get) => {
     status: "loading",
     failure: "",
     me: null,
+    hasVoiceChat: false,
     screen: { name: "home" },
     room: null,
     game: null,
@@ -126,7 +128,8 @@ export const useApp = create<AppState>()((set, get) => {
       }
       set({ status: "loading" });
       try {
-        set({ me: await api.signIn(), status: "ready" });
+        const { user, voice_chat } = await api.signIn();
+        set({ me: user, hasVoiceChat: voice_chat, status: "ready" });
       } catch (error) {
         set({ status: "failed", failure: errorText(error) });
         return;

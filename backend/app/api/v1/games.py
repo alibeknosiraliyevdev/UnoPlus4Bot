@@ -1,10 +1,10 @@
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import CurrentUser, Db
+from app.api.dependencies import AppSettings, CurrentUser, Db
 from app.game_engine import Phase
 from app.models import GameHistory, User
 from app.schemas.chat import MessageOut, NewMessage
@@ -25,6 +25,7 @@ from app.schemas.users import PublicUser
 from app.services import rooms
 from app.services.chat import get_messages, send_message
 from app.services.games import Action, GameState, act, count_removal_votes, get_game
+from app.services.livekit import end_access
 
 router = APIRouter(prefix="/games/{game_id}", tags=["games"])
 
@@ -158,13 +159,22 @@ async def call_uno(game_id: UUID, body: GameAction, user: CurrentUser, db: Db) -
 
 
 @router.post("/remove", status_code=204)
-async def vote_to_remove(game_id: UUID, body: RemovePlayer, user: CurrentUser, db: Db) -> None:
+async def vote_to_remove(
+    game_id: UUID,
+    body: RemovePlayer,
+    user: CurrentUser,
+    db: Db,
+    settings: AppSettings,
+    background: BackgroundTasks,
+) -> None:
     """Vote to send away the current player after they have missed a turn.
 
     When more than half of the others agree, the player is out of the game and the room. Their
     acting first cancels the votes. The new state comes over the WebSocket.
     """
-    await rooms.vote_to_remove(db, game_id, user.id, body.user_id)
+    left = await rooms.vote_to_remove(db, game_id, user.id, body.user_id)
+    if left:
+        background.add_task(end_access, settings.voice_server, left, body.user_id)
 
 
 @router.post("/catch")

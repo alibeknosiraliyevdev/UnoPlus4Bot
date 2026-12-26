@@ -19,6 +19,8 @@ class RoomErrorCode(StrEnum):
     NOT_ENOUGH_PLAYERS = "not_enough_players"
     NOT_GROUP_MEMBER = "not_group_member"
     MEMBERSHIP_UNKNOWN = "membership_unknown"
+    # Not set up on this server, or a quick room.
+    NO_VOICE_CHAT = "no_voice_chat"
 
 
 class RoomError(Exception):

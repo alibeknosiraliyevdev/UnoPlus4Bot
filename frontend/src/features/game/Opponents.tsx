@@ -1,5 +1,6 @@
 import { Avatar } from "../../components/Avatar";
 import type { Bubbles } from "../../hooks/useBubbles";
+import { useVoice } from "../../store/voice";
 import type { Game, GamePlayer } from "../../types/api";
 import { Bubble } from "./Bubble";
 
@@ -17,12 +18,13 @@ interface Props {
 
 export function Opponents({ game, myId, bubbles }: Props) {
   const opponents = opponentsOf(game, myId);
+  const speaking = useVoice((state) => state.speaking);
   // Nine opponents must fit in two rows on a small phone.
   const crowded = opponents.length > 4;
   return (
     <ul
       aria-label="Raqiblar"
-      className="mx-auto flex max-w-sm shrink-0 flex-wrap justify-center gap-x-1 gap-y-2 px-2"
+      className="mx-auto flex max-w-sm shrink-0 flex-wrap justify-center gap-x-1 gap-y-2 px-2 pt-1.5"
     >
       {opponents.map((player) => {
         const isCurrent = player.id === game.current_player_id;
@@ -34,7 +36,7 @@ export function Opponents({ game, myId, bubbles }: Props) {
             className={`relative flex flex-col items-center text-center ${crowded ? "w-[3.9rem] text-xs" : "w-[4.25rem] text-sm"}`}
           >
             <span className="relative">
-              <Avatar user={player} className={`${crowded ? "size-9" : "size-12 text-lg"} ${isCurrent ? "ring-4 ring-white" : ""}`} />
+              <Avatar user={player} className={`${crowded ? "size-9" : "size-12 text-lg"} ${isCurrent ? "ring-4 ring-white" : ""} ${speaking.includes(player.id) ? "speaking" : ""}`} />
               <span
                 role="img"
                 aria-label={

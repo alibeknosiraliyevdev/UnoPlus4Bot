@@ -1,6 +1,7 @@
 """Application settings, read from environment variables and `.env`."""
 
 import logging
+import re
 from pathlib import Path
 from typing import Literal, Self
 
@@ -8,6 +9,8 @@ from aiogram.utils.token import TokenValidationError, validate_token
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, make_url
+
+from app.services.livekit import VoiceServer
 
 # The repository root, so the working folder does not matter.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -67,6 +70,22 @@ class ApiSettings(Settings):
     jwt_secret: SecretStr = Field(min_length=32)
     # Also receive the bot's updates, so that one process is enough. Only one process may do so.
     run_bot: bool = False
+    # A LiveKit project for voice chat. Without all three there is no voice chat.
+    livekit_url: str = ""
+    livekit_api_key: str = ""
+    livekit_api_secret: SecretStr = SecretStr("")
+
+    @property
+    def voice_server(self) -> VoiceServer | None:
+        address = self.livekit_url.strip().rstrip("/")
+        key = self.livekit_api_key.strip()
+        secret = self.livekit_api_secret.get_secret_value().strip()
+        if not (address and key and secret):
+            return None
+        # LiveKit shows the address as wss://, but https:// or no beginning at all works too.
+        if "://" not in address:
+            address = f"wss://{address}"
+        return VoiceServer(re.sub("^http", "ws", address), key, secret)
 
 
 class DatabaseSettings(BaseSettings):

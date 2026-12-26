@@ -6,10 +6,12 @@ import { Page } from "../components/Page";
 import { Loading } from "../components/Status";
 import { Bubble } from "../features/game/Bubble";
 import { ChatDialog } from "../features/game/ChatDialog";
+import { VoiceControls } from "../features/voice/VoiceControls";
 import { useBubbles } from "../hooks/useBubbles";
 import { useSecondsLeft } from "../hooks/useSecondsLeft";
 import { confirmAction, shareLink } from "../services/telegram";
 import { useApp } from "../store/app";
+import { useVoice } from "../store/voice";
 
 const MIN_PLAYERS = 2;
 
@@ -22,6 +24,7 @@ export function Lobby() {
   useEffect(() => (roomId ? watchRoom(roomId) : undefined), [roomId, watchRoom]);
   const seconds = useSecondsLeft(deadline);
   const bubbles = useBubbles(room?.messages);
+  const speaking = useVoice((state) => state.speaking);
   const [isChatOpen, setChatOpen] = useState(false);
   /** The newest message when the chat was last open. */
   const [lastRead, setLastRead] = useState(0);
@@ -88,19 +91,22 @@ export function Lobby() {
           <h2 className="font-semibold">
             O'yinchilar: {room.players.length}/{room.max_players}
           </h2>
-          <button
-            type="button"
-            onClick={() => setChatOpen(true)}
-            aria-label={unread ? `Chat, ${unread} ta yangi xabar` : "Chat"}
-            className="-mr-2 flex min-h-11 items-center gap-1.5 px-2 font-semibold"
-          >
-            Chat
-            {unread > 0 && (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-xs text-white">
-                {unread}
-              </span>
-            )}
-          </button>
+          <div className="-mr-2 flex">
+            <VoiceControls room={room} players={room.players} myId={me?.id ?? 0} />
+            <button
+              type="button"
+              onClick={() => setChatOpen(true)}
+              aria-label={unread ? `Chat, ${unread} ta yangi xabar` : "Chat"}
+              className="flex min-h-11 items-center gap-1.5 px-2 font-semibold"
+            >
+              Chat
+              {unread > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-xs text-white">
+                  {unread}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
         <ul className="grid grid-cols-5 gap-x-2 gap-y-4">
           {room.players.map((player) => (
@@ -108,7 +114,10 @@ export function Lobby() {
               {bubbles[player.id] && (
                 <Bubble key={bubbles[player.id]!.id} message={bubbles[player.id]!} className="top-12" />
               )}
-              <Avatar user={player} className="size-12 text-lg" />
+              <Avatar
+                user={player}
+                className={`size-12 text-lg ${speaking.includes(player.id) ? "speaking" : ""}`}
+              />
               <span className="w-full truncate">{player.name}</span>
               {!isQuick && player.id === room.owner_id && <span className="text-muted">Egasi</span>}
               {canRemove && player.id !== me?.id && (

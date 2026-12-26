@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import type { Game, Room } from "../../types/api";
@@ -10,11 +12,13 @@ interface Props {
   mode?: Room["mode"];
   /** Nobody is left in the room to play with. */
   isClosed: boolean;
+  /** The dialog covers those on the table, and nobody should have to keep talking. */
+  voice: ReactNode;
   onPlayAgain: () => void;
   onHome: () => void;
 }
 
-export function ResultsDialog({ game, myId, busy, mode, isClosed, onPlayAgain, onHome }: Props) {
+export function ResultsDialog({ game, myId, busy, mode, isClosed, voice, onPlayAgain, onHome }: Props) {
   const results = game.results ?? [];
   const winner = results[0];
   return (
@@ -28,6 +32,7 @@ export function ResultsDialog({ game, myId, busy, mode, isClosed, onPlayAgain, o
           </li>
         ))}
       </ol>
+      <div className="-mt-2 mb-3 flex justify-center empty:hidden">{voice}</div>
       <div className="flex flex-col gap-2">
         {isClosed && mode !== "quick" && (
           <p className="text-center">

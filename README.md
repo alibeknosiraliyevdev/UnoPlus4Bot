@@ -37,6 +37,7 @@ Then fill in `.env`:
 | `ADMIN_ID`          |                |         | Telegram ID of the admin: complaints, stats, broadcasts |
 | `LOG_LEVEL`         |                | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
 | `JWT_SECRET`        | API            |         | At least 32 random characters that sign sessions  |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | voice chat | | A LiveKit project. Without all three, voice chat is hidden |
 | `POSTGRES_PASSWORD` | database       |         | Any password, chosen before the first start       |
 | `POSTGRES_PORT`     |                | `5433`  | Port of the local database                        |
 
@@ -156,6 +157,21 @@ builds and starts a new version. The old version keeps running if the build, a m
 4. In Settings, Networking, choose Generate Domain. Deploy again, so that the bot learns the address.
 5. In @BotFather, open the bot's settings and set the main Mini App to `https://<the domain>`. Then restart
    `app`. From now on invitation links open the Mini App directly.
+
+### Voice chat
+
+Friends in private and group rooms can talk to each other. The voices go through
+[LiveKit](https://cloud.livekit.io), and nothing is recorded.
+
+1. Sign up at LiveKit, create a project, and in its settings create an API key.
+2. On Railway, open `app`, then Variables, and enter `LIVEKIT_URL` (`wss://…livekit.cloud`),
+   `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. After the restart the log says "Voice chat is on", and
+   the "Ovoz" button appears when the app is opened again.
+
+To switch voice chat off, delete the three variables. LiveKit's free plan (checked in December 2026)
+has 5,000 minutes a month, counted for each connected person, so four friends use up 120 in half an
+hour. When they run out, joining fails until the next month and nothing is charged; the game itself is
+not affected.
 
 Settings that only production uses:
 

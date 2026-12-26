@@ -4,7 +4,7 @@ import pytest
 from conftest import FAKE_TOKEN
 from pydantic import ValidationError
 
-from app.config import ENV_FILE, DatabaseSettings, Settings
+from app.config import ENV_FILE, ApiSettings, DatabaseSettings, Settings
 
 
 def test_env_file_is_in_repository_root() -> None:
@@ -116,3 +116,27 @@ def test_mini_app_address_must_be_secure(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_database_password_is_required() -> None:
     with pytest.raises(ValidationError, match="password"):
         DatabaseSettings()
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("wss://uno.livekit.cloud", "wss://uno.livekit.cloud"),
+        (" https://uno.livekit.cloud/ ", "wss://uno.livekit.cloud"),
+        ("uno.livekit.cloud", "wss://uno.livekit.cloud"),
+    ],
+)
+def test_voice_chat_needs_all_of_its_settings(
+    monkeypatch: pytest.MonkeyPatch, address: str, expected: str
+) -> None:
+    monkeypatch.setenv("BOT_TOKEN", FAKE_TOKEN)
+    monkeypatch.setenv("JWT_SECRET", "x" * 32)
+    monkeypatch.setenv("LIVEKIT_URL", address)
+    monkeypatch.setenv("LIVEKIT_API_KEY", "key\n")
+    assert ApiSettings().voice_server is None
+
+    monkeypatch.setenv("LIVEKIT_API_SECRET", " secret")
+
+    server = ApiSettings().voice_server
+    assert server and (server.url, server.key, server.secret) == (expected, "key", "secret")
+    assert "secret" not in repr(server)

@@ -54,12 +54,18 @@ async function request<T>(method: string, path: string, body?: object): Promise<
   return read<T>(response);
 }
 
-export async function signIn(): Promise<Me> {
+export interface Login {
+  user: Me;
+  /** Whether the server can connect friends by voice. */
+  voice_chat: boolean;
+}
+
+export async function signIn(): Promise<Login> {
   token = null;
   const response = await send("POST", "/auth/telegram", { init_data: getInitData() });
-  const result = await read<{ access_token: string; user: Me }>(response);
+  const result = await read<Login & { access_token: string }>(response);
   token = result.access_token;
-  return result.user;
+  return result;
 }
 
 export type GameAction =
@@ -97,6 +103,9 @@ export const sendMessage = (gameId: string, text: string) =>
 /** Write to the others while waiting for the game. */
 export const sendRoomMessage = (roomId: string, text: string) =>
   request<void>("POST", `/rooms/${roomId}/messages`, { text });
+/** Get into the room's voice chat: where to connect, and with what. */
+export const getVoiceAccess = (roomId: string) =>
+  request<{ url: string; token: string }>("POST", `/rooms/${roomId}/voice`);
 export const complain = (text: string) => request<void>("POST", "/complaints", { text });
 export const getStatistics = () => request<Statistics>("GET", "/users/me/stats");
 export const getHistory = () => request<HistoryRow[]>("GET", "/users/me/history");

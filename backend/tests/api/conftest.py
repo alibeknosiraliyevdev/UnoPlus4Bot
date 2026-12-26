@@ -18,10 +18,18 @@ from app.main import create_app
 from app.realtime import changes, clock, notices
 
 
-def make_client(sessions: Sessions, bot: Bot) -> AsyncClient:
+def make_client(
+    sessions: Sessions, bot: Bot, voice: tuple[str, str, str] = ("", "", "")
+) -> AsyncClient:
+    """`voice` is the address, key and secret of a LiveKit server."""
     app = create_app()
     app.state.settings = ApiSettings(
-        bot_token=SecretStr(FAKE_TOKEN), jwt_secret=SecretStr("test-secret-" * 4), admin_id=99
+        bot_token=SecretStr(FAKE_TOKEN),
+        jwt_secret=SecretStr("test-secret-" * 4),
+        admin_id=99,
+        livekit_url=voice[0],
+        livekit_api_key=voice[1],
+        livekit_api_secret=SecretStr(voice[2]),
     )
     app.state.sessions = sessions
     app.state.bot = bot

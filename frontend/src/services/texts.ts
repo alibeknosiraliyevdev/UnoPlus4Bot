@@ -44,10 +44,23 @@ const ERRORS: Record<string, string> = {
   only_drawn_card: "Faqat hozir olgan kartangizni tashlay olasiz.",
   cannot_call_uno: "UNO deyish uchun qo'lingizda 2 ta karta qolishi kerak.",
   nobody_to_catch: "Kech qoldingiz, tutib bo'lmadi.",
+  no_voice_chat: "Bu xonada ovozli chat yo'q.",
   too_many_complaints: "Siz ko'p shikoyat yubordingiz. Bir soatdan keyin urinib ko'ring.",
   too_many_messages: "Juda tez yozyapsiz. Bir necha soniyadan keyin urinib ko'ring.",
   unauthorized: "Seans tugadi. Ilovani yopib, Telegram'dan qayta oching.",
 };
+
+const MICROPHONE_ERRORS: Record<string, string> = {
+  NotAllowedError: "Mikrofonga ruxsat berilmadi. Telefon sozlamalarida Telegram uchun mikrofonni yoqing.",
+  NotFoundError: "Mikrofon topilmadi.",
+  NotReadableError: "Mikrofon band. Qo'ng'iroq yoki boshqa ilovani yoping.",
+};
+
+/** Without a microphone the player can still listen. */
+export function microphoneErrorText(error: unknown): string {
+  const known = MICROPHONE_ERRORS[(error as Error | undefined)?.name ?? ""];
+  return `${known ?? "Mikrofonni yoqib bo'lmadi."} Hozircha faqat eshitasiz.`;
+}
 
 export function errorText(error: unknown): string {
   if (error instanceof ConnectionError) return "Serverga ulanib bo'lmadi. Internetni tekshiring.";

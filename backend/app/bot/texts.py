@@ -242,7 +242,7 @@ def activity_report(report: ActivityReport, *, daily: bool = False) -> str:
             f"Jami foydalanuvchilar: {report.users}",
             "",
             "Faol: botga yozgan yoki Mini App'ni ochgan. "
-            "Yangi: birinchi marta kelgan. "
-            "O'yin: boshlangan o'yinlar.",
+            "\nYangi: birinchi marta kelgan. "
+            "\nO'yin: boshlangan o'yinlar.",
         ]
     )

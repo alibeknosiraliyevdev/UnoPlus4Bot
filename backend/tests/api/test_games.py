@@ -104,7 +104,8 @@ async def test_simultaneous_requests_are_applied_once(
     )
 
     assert {response.status_code for response in same} == {200}
-    assert {len(response.json()["hand"]) for response in same} == {len(game["hand"]) + 1}
+    drawn = game["pending_draw"] or 1  # two if the first card was Draw Two
+    assert {len(response.json()["hand"]) for response in same} == {len(game["hand"]) + drawn}
     async with committed_sessions() as db:
         draws = select(func.count()).where(GameHistory.event_type == "draw")
         assert await db.scalar(draws) == 1

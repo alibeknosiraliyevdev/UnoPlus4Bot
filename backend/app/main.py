@@ -23,6 +23,7 @@ from app.realtime import websocket
 from app.realtime.changes import RoomChanges
 from app.realtime.clock import run_clock
 from app.realtime.notices import run_notices
+from app.services.livekit import check_settings
 
 logger = logging.getLogger(__name__)
 
@@ -51,13 +52,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.sessions = sessions
         app.state.changes = changes
         app.state.bot = bot
-        background = [
+        background: list[asyncio.Task[None]] = [
             asyncio.create_task(changes.listen(url)),
             asyncio.create_task(run_clock(sessions)),
             asyncio.create_task(run_notices(sessions, bot)),
         ]
         logger.info("RUN_BOT is %s", "on" if settings.run_bot else "off")
         logger.info("Voice chat is %s", "on" if settings.voice_server else "off")
+        if settings.voice_server:
+            background.append(asyncio.create_task(check_settings(settings.voice_server)))
         if settings.run_bot:
             background.append(asyncio.create_task(keep_receiving_updates(bot, sessions, settings)))
             if settings.admin_id is not None:

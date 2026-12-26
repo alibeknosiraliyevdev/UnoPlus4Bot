@@ -135,7 +135,7 @@ def test_voice_chat_needs_all_of_its_settings(
     monkeypatch.setenv("LIVEKIT_API_KEY", "key\n")
     assert ApiSettings().voice_server is None
 
-    monkeypatch.setenv("LIVEKIT_API_SECRET", " secret")
+    monkeypatch.setenv("LIVEKIT_API_SECRET", ' "secret"')
 
     server = ApiSettings().voice_server
     assert server and (server.url, server.key, server.secret) == (expected, "key", "secret")

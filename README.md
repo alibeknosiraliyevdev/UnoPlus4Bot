@@ -165,8 +165,9 @@ Friends in private and group rooms can talk to each other. The voices go through
 
 1. Sign up at LiveKit, create a project, and in its settings create an API key.
 2. On Railway, open `app`, then Variables, and enter `LIVEKIT_URL` (`wss://…livekit.cloud`),
-   `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. After the restart the log says "Voice chat is on", and
-   the "Ovoz" button appears when the app is opened again.
+   `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. After the restart the log says "LiveKit accepts the
+   settings of the voice chat", or which value is wrong. The "Ovoz" button appears when the app is
+   opened again.
 
 To switch voice chat off, delete the three variables. LiveKit's free plan (checked in December 2026)
 has 5,000 minutes a month, counted for each connected person, so four friends use up 120 in half an

@@ -33,6 +33,11 @@ async def settle_first_card(game: dict[str, Any], players: list[Player]) -> dict
     return game
 
 
+def first_draw(game: dict[str, Any]) -> int:
+    """How many cards the first player draws: two if the game opened with Draw Two."""
+    return game["pending_draw"] or 1
+
+
 async def test_start_deals_seven_cards(players: list[Player]) -> None:
     game = await start_game(*players)
 
@@ -85,7 +90,7 @@ async def test_repeated_request_is_applied_once(players: list[Player]) -> None:
         (await current.post(f"/games/{game['id']}/draw", action_id=action)).json() for _ in range(2)
     ]
 
-    assert len(states[0]["hand"]) == len(game["hand"]) + 1
+    assert len(states[0]["hand"]) == len(game["hand"]) + first_draw(game)
     assert [card["id"] for card in states[1]["hand"]] == [card["id"] for card in states[0]["hand"]]
     assert states[1]["decision"] == states[0]["decision"]
 
@@ -104,8 +109,9 @@ async def test_simultaneous_requests_are_applied_once(
     )
 
     assert {response.status_code for response in same} == {200}
-    drawn = game["pending_draw"] or 1  # two if the first card was Draw Two
-    assert {len(response.json()["hand"]) for response in same} == {len(game["hand"]) + drawn}
+    assert {len(response.json()["hand"]) for response in same} == {
+        len(game["hand"]) + first_draw(game)
+    }
     async with committed_sessions() as db:
         draws = select(func.count()).where(GameHistory.event_type == "draw")
         assert await db.scalar(draws) == 1
@@ -138,7 +144,7 @@ async def test_expired_turn_passes_when_anyone_looks(
     assert state["current_player_id"] != current.id
     assert state["seconds_left"] > 28
     counts = {p["id"]: p["card_count"] for p in state["players"]}
-    assert counts[current.id] == before + 1
+    assert counts[current.id] == before + first_draw(game)
     assert error(await current.act(game["id"], "draw")) == (409, "not_your_turn")
 
 

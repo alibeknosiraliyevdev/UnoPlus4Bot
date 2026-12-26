@@ -14,6 +14,7 @@ from api.helpers import Player, error, fields, open_room, sign, sign_in, start_g
 from api.test_votes import miss_a_turn, vote
 from app.database import Sessions
 from app.models import GameRoom, RoomStatus
+from app.services.livekit import VoiceServer, check_settings
 
 SECRET = "voice-secret-" * 4
 
@@ -24,6 +25,7 @@ class FakeLiveKit:
     def __init__(self) -> None:
         self.removed: list[tuple[str, str]] = []
         self.status = 200
+        self.answer = "{}"
 
     async def remove(self, request: web.Request) -> web.Response:
         body = await request.json()
@@ -33,11 +35,15 @@ class FakeLiveKit:
         self.removed.append((body["room"], body["identity"]))
         return web.json_response({}, status=self.status)
 
+    async def list_rooms(self, _: web.Request) -> web.Response:
+        return web.Response(status=self.status, text=self.answer)
+
 
 @pytest.fixture
 async def livekit() -> AsyncIterator[tuple[FakeLiveKit, str]]:
     fake, app = FakeLiveKit(), web.Application()
     app.router.add_post("/twirp/livekit.RoomService/RemoveParticipant", fake.remove)
+    app.router.add_post("/twirp/livekit.RoomService/ListRooms", fake.list_rooms)
     async with TestServer(app) as server:
         yield fake, str(server.make_url("/"))
 
@@ -129,6 +135,41 @@ async def test_a_player_voted_out_leaves_the_voice_chat_too(
     await vote(second, path, absent)
 
     assert fake.removed == [(room_id, str(absent.id))]
+
+
+@pytest.mark.parametrize(
+    ("status", "answer", "logged"),
+    [
+        (200, "{}", "LiveKit accepts the settings"),
+        (401, "invalid API key", "does not know this LIVEKIT_API_KEY"),
+        (401, "invalid authorization token: signature", "LIVEKIT_API_SECRET does not belong"),
+        (404, "nothing here", "no LiveKit at LIVEKIT_URL (HTTP 404)"),
+    ],
+)
+async def test_the_log_tells_what_is_wrong_with_the_settings(
+    livekit: tuple[FakeLiveKit, str],
+    caplog: pytest.LogCaptureFixture,
+    status: int,
+    answer: str,
+    logged: str,
+) -> None:
+    caplog.set_level("INFO")
+    fake, url = livekit
+    fake.status, fake.answer = status, answer
+
+    await check_settings(VoiceServer(url.replace("http", "ws").rstrip("/"), "key", SECRET))
+
+    assert logged in caplog.text
+    assert SECRET not in caplog.text
+
+
+@pytest.mark.parametrize("url", ["ws://127.0.0.1:1", "wss://"])
+async def test_a_wrong_address_does_not_stop_the_server(
+    caplog: pytest.LogCaptureFixture, url: str
+) -> None:
+    await check_settings(VoiceServer(url, "key", SECRET))
+
+    assert "no LiveKit at LIVEKIT_URL" in caplog.text
 
 
 async def test_without_livekit_the_app_hides_voice_chat(

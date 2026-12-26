@@ -77,9 +77,10 @@ class ApiSettings(Settings):
 
     @property
     def voice_server(self) -> VoiceServer | None:
-        address = self.livekit_url.strip().rstrip("/")
-        key = self.livekit_api_key.strip()
-        secret = self.livekit_api_secret.get_secret_value().strip()
+        around = " \t\r\n\"'"  # what gets copied along with a value
+        address = self.livekit_url.strip(around).rstrip("/")
+        key = self.livekit_api_key.strip(around)
+        secret = self.livekit_api_secret.get_secret_value().strip(around)
         if not (address and key and secret):
             return None
         # LiveKit shows the address as wss://, but https:// or no beginning at all works too.

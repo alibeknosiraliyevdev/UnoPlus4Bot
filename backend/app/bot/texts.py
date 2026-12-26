@@ -241,8 +241,8 @@ def activity_report(report: ActivityReport, *, daily: bool = False) -> str:
             f"{len(report.days)} kunda faol bo'lganlar: {report.active}",
             f"Jami foydalanuvchilar: {report.users}",
             "",
-            "Faol: botga yozgan yoki Mini App'ni ochgan.\n"
-            "Yangi: birinchi marta kelgan.\n"
+            "Faol: botga yozgan yoki Mini App'ni ochgan. "
+            "Yangi: birinchi marta kelgan. "
             "O'yin: boshlangan o'yinlar.",
         ]
     )

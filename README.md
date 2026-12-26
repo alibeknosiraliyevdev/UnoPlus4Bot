@@ -53,7 +53,6 @@ Then fill in `.env`:
 | `/complaints`  | Admin only: the latest complaints         |                                   |
 | `/stats`       | Admin only: active people day by day      |                                   |
 | `/broadcast`   | Admin only: a message to everyone         |                                   |
-| `/mictest`     | Temporary, in no menu: can voice chat work on this phone | |
 
 The "Shikoyatlar" button in the chat and in the Mini App does the same as `/complaint`. The bot can
 write to the admin only after the admin has pressed Start in it.

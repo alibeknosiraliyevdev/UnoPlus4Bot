@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.bot import texts
-from app.bot.handlers import admin, common, complaints, errors, mic_test, rooms, statistics
+from app.bot.handlers import admin, common, complaints, errors, rooms, statistics
 from app.bot.middleware import RegisterUser
 from app.config import DatabaseSettings, Settings
 from app.database import Sessions, create_sessions
@@ -30,7 +30,7 @@ def create_dispatcher(
     dispatcher = Dispatcher(sessions=sessions, admin_id=admin_id, web_app_url=web_app_url)
     # Complaints and the admin's tools come first, to notice when someone stops writing.
     # Invitations in `rooms` must be checked before the plain /start in `common`.
-    for module in (complaints, admin, rooms, statistics, mic_test, common):
+    for module in (complaints, admin, rooms, statistics, common):
         router = module.create_router()
         router.message.middleware(RegisterUser())
         dispatcher.include_router(router)

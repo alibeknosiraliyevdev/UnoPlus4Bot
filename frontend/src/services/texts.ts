@@ -47,6 +47,8 @@ const ERRORS: Record<string, string> = {
   no_voice_chat: "Bu xonada ovozli chat yo'q.",
   too_many_complaints: "Siz ko'p shikoyat yubordingiz. Bir soatdan keyin urinib ko'ring.",
   too_many_messages: "Juda tez yozyapsiz. Bir necha soniyadan keyin urinib ko'ring.",
+  forbidden: "Bu sahifa faqat admin uchun.",
+  link_not_sent: "Bot sizga yoza olmadi. Botda Start bosganingizni tekshiring.",
   unauthorized: "Seans tugadi. Ilovani yopib, Telegram'dan qayta oching.",
 };
 

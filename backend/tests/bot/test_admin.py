@@ -4,11 +4,12 @@ import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import CopyMessage
-from aiogram.types import ReplyKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
 from conftest import FakeTelegram
 
 from app.bot import main as bot_main
 from app.bot import texts
+from app.bot.main import create_dispatcher
 from app.bot.services import broadcast
 from app.database import Sessions
 from app.repositories.users import save_user
@@ -34,37 +35,35 @@ async def test_the_admin_sees_who_was_active_today(client: Client) -> None:
     assert "Jami foydalanuvchilar: 3" in report
 
 
-async def test_the_admin_sees_who_started_the_bot_and_who_only_opened_the_app(
-    client: Client, sessions: Sessions
+async def test_the_admin_opens_the_list_of_users(
+    bot: Bot, telegram: FakeTelegram, sessions: Sessions
 ) -> None:
+    client = Client(bot, telegram, sessions)
     async with sessions.begin() as db:
-        for telegram_id, name in [(VALI, "Vali"), (33, "Sobir")]:
+        for telegram_id in (VALI, 33):
             await save_user(
                 db,
                 telegram_id=telegram_id,
-                first_name=name,
+                first_name="Vali",
                 last_name=None,
-                username=name.lower(),
+                username=None,
                 opened_app=True,
             )
     await client.send(ALI, "/start")
     await client.send(33, "/start")  # was in the Mini App first
     await client.send(44, "/uno", group=True)
 
-    [(chat, text)] = await client.send(ADMIN, "/users")
-
-    assert chat == ADMIN
-    assert text.splitlines()[:9] == [
-        "Botda Start bosganlar: 3",
-        f"1. User{ADMIN} (ID {ADMIN})",
-        f"2. User{ALI} (ID {ALI})",
-        "3. User33 (ID 33)",
-        "",
-        "Faqat Mini App'ga kirganlar: 1",
-        f"1. Vali (@vali, ID {VALI})",
-        "",
-        "Boshqalar: 1",
+    assert await client.send(ADMIN, "/users") == [
+        (ADMIN, "Botda Start bosganlar: 3\nFaqat Mini App'ga kirganlar: 1\nBoshqalar: 1")
     ]
+    assert telegram.sent[-1].reply_markup is None  # this bot has no Mini App
+
+    client.dispatcher = create_dispatcher(sessions, ADMIN, "https://uno.example/")
+    await client.send(ADMIN, "/users")
+    markup = telegram.sent[-1].reply_markup
+    assert isinstance(markup, InlineKeyboardMarkup)
+    app = markup.inline_keyboard[0][0].web_app
+    assert app and app.url == "https://uno.example/?screen=users"
 
 
 async def test_others_cannot_use_admin_commands(client: Client) -> None:

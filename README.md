@@ -53,7 +53,7 @@ Then fill in `.env`:
 | `/help`        | Commands and how to play                  | Same                              |
 | `/complaints`  | Admin only: the latest complaints         |                                   |
 | `/stats`       | Admin only: active people day by day      |                                   |
-| `/users`       | Admin only: who started the bot, who only opened the Mini App | |
+| `/users`       | Admin only: how many started the bot, and a button to the list | |
 | `/broadcast`   | Admin only: a message to everyone         |                                   |
 
 The "Shikoyatlar" button in the chat and in the Mini App does the same as `/complaint`. The bot can
@@ -66,10 +66,13 @@ then copies it to every user, about 20 a second, and reports how many it reached
 the bot, or only opened the Mini App and never pressed Start, cannot get it. The admin's menu lists
 these commands after the admin has pressed Start in the bot and the bot has restarted.
 
-`/users` lists the people who pressed Start in the bot and, separately, those who only opened the Mini
-App, with their names, usernames and IDs, the newest 100 of each. A third list has the people who only
-wrote in a group, and those who came before 28 December 2026, when this began to be recorded, if it is
-not known whether they pressed Start. They move to the right list when they write to the bot.
+The "Foydalanuvchilar" screen of the Mini App, which only the admin has, lists the people who pressed
+Start in the bot and, separately, those who only opened the Mini App. A tap on someone opens the chat
+with them. Telegram allows that only for people with a username; for the others the bot sends the admin
+a message with a link to the profile. The third list has the people who only wrote in a group, and those
+who came before 28 December 2026, when this began to be recorded, if it is not known whether they
+pressed Start. They move to the right list when they write to the bot. `/users` in the bot tells how
+many people are in each list and has a button that opens the screen.
 
 Every morning at 09:00 Uzbek time the bot also sends the admin the same numbers, from yesterday back
 over 7 days. If the server was down at 09:00, the report comes when it is back up.

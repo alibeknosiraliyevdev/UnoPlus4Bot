@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.models import User, UserStatistics
+from app.services.audience import AudienceGroup
 
 
 class TelegramLogin(BaseModel):
@@ -33,11 +34,33 @@ class Me(PublicUser):
         )
 
 
+class Person(Me):
+    """What the admin sees."""
+
+    telegram_id: int
+
+    @classmethod
+    def of(cls, user: User) -> Self:
+        return cls(
+            id=user.id,
+            name=user.full_name,
+            photo_url=user.photo_url,
+            username=user.username,
+            telegram_id=user.telegram_id,
+        )
+
+
+class People(BaseModel):
+    counts: dict[AudienceGroup, int] = Field(description="How many people are in each group")
+    users: list[Person]
+
+
 class LoginResult(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: Me
     voice_chat: bool = Field(description="Whether friends can talk to each other in their rooms")
+    is_admin: bool
 
 
 class Statistics(BaseModel):

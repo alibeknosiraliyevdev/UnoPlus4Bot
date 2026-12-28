@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from typing import Annotated, cast
 
 from aiogram import Bot
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,3 +58,8 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user, scope="function")]
+
+
+async def require_admin(user: CurrentUser, settings: AppSettings) -> None:
+    if user.telegram_id != settings.admin_id:
+        raise HTTPException(403)

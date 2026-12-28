@@ -16,7 +16,7 @@ from app.bot.services.broadcast import send_to_everyone
 from app.database import Sessions
 from app.repositories.users import get_telegram_ids
 from app.services.activity import get_report
-from app.services.audience import get_audience
+from app.services.audience import count_audience
 
 
 class Broadcasting(StatesGroup):
@@ -38,11 +38,10 @@ async def handle_stats(message: Message, sessions: Sessions) -> None:
     await message.answer(texts.activity_report(report))
 
 
-async def handle_users(message: Message, sessions: Sessions) -> None:
+async def handle_users(message: Message, sessions: Sessions, web_app_url: str | None) -> None:
     async with sessions() as db:
-        audience = await get_audience(db)
-    for text in texts.audience(audience):
-        await message.answer(text)
+        counts = await count_audience(db)
+    await message.answer(texts.audience(counts), reply_markup=keyboards.people(web_app_url))
 
 
 async def handle_broadcast(message: Message, state: FSMContext) -> None:

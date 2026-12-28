@@ -118,10 +118,14 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
 - Every update the bot handles and every signed-in API request adds a row `(user_id, day)` to
   `user_activity`, at most one a day, with the day in Uzbek time (UTC+5). `/stats` counts those rows,
   new users by `created_at` and started games by `started_at`.
-- `/users` reads two marks. `users.started_bot` is set by any private message to the bot, which takes
+- `GET /admin/users` lists people, 50 at a time, by two marks. `users.started_bot` is set by any private message to the bot, which takes
   pressing Start, and `users.opened_app` by signing in to the Mini App. `started_bot` is NULL for
   people who came before the rules were sent on the first Start, until they write again. Nothing
   resets the marks, so someone who blocked the bot later still counts as having started it.
+- The routes under `/admin` answer 403 to everyone but the Telegram user in `ADMIN_ID`. `is_admin` in
+  the answer to signing in only decides whether the Mini App shows the screen.
+- The Mini App can open a chat only by username (`openTelegramLink`). For someone without one it asks
+  `POST /admin/users/{id}/link`, and the bot sends the admin a message that mentions the person.
 - `/broadcast` copies the admin's message with `copyMessage` in the handler itself, one user at a time
   with a short pause. aiogram handles updates as tasks, so the bot keeps answering meanwhile. When
   Telegram asks to slow down, it waits as long as asked. A restart in the middle stops the rest.

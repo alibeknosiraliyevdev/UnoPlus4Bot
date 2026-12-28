@@ -33,6 +33,10 @@ class User(TimestampMixin, Base):
     started_bot: Mapped[bool | None]
     opened_app: Mapped[bool] = mapped_column(server_default=false())
 
+    @property
+    def full_name(self) -> str:
+        return " ".join(filter(None, [self.first_name, self.last_name]))
+
 
 class UserStatistics(TimestampMixin, Base):
     """Totals for the leaderboard. Losses and win rate are derived from them."""

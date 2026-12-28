@@ -7,9 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.helpers import Player, error, fields, sign
-from app.database import Sessions
 from app.models import UserActivity
-from app.services.audience import get_audience
 
 SECRET = "test-secret-" * 4
 
@@ -37,15 +35,6 @@ async def test_using_the_app_counts_as_activity_once_a_day(
     await player.get("/users/me")
 
     assert await db.scalar(select(func.count()).select_from(UserActivity)) == 1
-
-
-async def test_signing_in_is_not_starting_the_bot(http: AsyncClient, sessions: Sessions) -> None:
-    await login(http, sign(fields(5)))
-
-    async with sessions() as db:
-        audience = await get_audience(db)
-    assert (audience.started.count, audience.only_app.count, audience.others.count) == (0, 1, 0)
-    assert [user.telegram_id for user in audience.only_app.newest] == [5]
 
 
 async def test_signing_in_again_keeps_the_account(http: AsyncClient) -> None:
@@ -116,10 +105,10 @@ async def test_everything_but_signing_in_needs_a_session(http: AsyncClient) -> N
     for path, operations in schema["paths"].items():
         if path in ("/health", "/api/v1/auth/telegram"):
             continue
-        url = path.format(room_id=identifier, game_id=identifier, code="X")
+        url = path.format(room_id=identifier, game_id=identifier, user_id=1, code="X")
         for method in operations:
             response = await http.request(method, url, json={})
             assert error(response) == (401, "unauthorized"), path
             checked += 1
 
-    assert checked >= 18
+    assert checked >= 20

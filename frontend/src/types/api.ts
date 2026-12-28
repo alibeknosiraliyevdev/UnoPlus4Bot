@@ -19,6 +19,20 @@ export interface Me extends PublicUser {
   username: string | null;
 }
 
+/** What the admin sees of a user. `name` has the last name too. */
+export interface Person extends Me {
+  telegram_id: number;
+}
+
+/** Pressed Start in the bot, only opened the Mini App, or not known. */
+export type AudienceGroup = "started" | "only_app" | "others";
+
+export interface People {
+  counts: Record<AudienceGroup, number>;
+  /** One page, the last to come first. */
+  users: Person[];
+}
+
 export interface Room {
   id: string;
   mode: "private" | "group" | "quick";

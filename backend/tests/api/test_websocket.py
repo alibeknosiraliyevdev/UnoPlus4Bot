@@ -214,12 +214,14 @@ async def test_changes_arrive_again_after_losing_the_database_connection(
     room = await open_room(owner)
     async with watch(owner, f"/rooms/{room['id']}") as socket:
         await socket.until(lambda _: True)
-        # The listening connection does nothing else, so its last statement shows which one it is.
+        # The listening connection only listens and checks itself, so its last statement shows
+        # which one it is.
         async with committed_sessions.begin() as db:
             killed = await db.execute(
                 text(
                     "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND query LIKE 'LISTEN%'"
+                    "WHERE datname = current_database() "
+                    "AND (query LIKE 'LISTEN%' OR query = 'SELECT 1')"
                 )
             )
             assert len(killed.all()) == 1

@@ -814,6 +814,66 @@ test("a complaint is sent to the admin", async () => {
   expect(requests.at(-2)?.body).toEqual({ text: "Vali aldayapti" });
 });
 
+// The admin's list of users
+
+const ADMIN_LOGIN = {
+  access_token: "token", user: { id: 1, name: "Ali", photo_url: null, username: "ali" }, is_admin: true,
+};
+const VALI = { id: 9, name: "Vali Aliyev", photo_url: null, username: "vali", telegram_id: 22 };
+const GANI = { id: 8, name: "Gani", photo_url: null, username: null, telegram_id: 33 };
+const COUNTS = { started: 2, only_app: 1, others: 0 };
+
+test("only the admin has the list of users", async () => {
+  fakeServer({});
+  render(<App />);
+
+  await screen.findByRole("button", { name: "Qoidalar" });
+  noButton("Foydalanuvchilar");
+});
+
+test("the admin opens someone's chat, or gets a link from the bot", async () => {
+  const requests = fakeServer({
+    "POST /auth/telegram": ADMIN_LOGIN,
+    "GET /admin/users?group=started": { counts: COUNTS, users: [VALI] },
+    "GET /admin/users?group=started&before=9": { counts: COUNTS, users: [GANI] },
+    "GET /admin/users?group=only_app": { counts: COUNTS, users: [{ ...GANI, id: 7, name: "Sobir" }] },
+    "POST /admin/users/8/link": 204,
+  });
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Foydalanuvchilar" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: /Vali Aliyev/ }));
+  expect(open.mock.calls[0][0]).toBe("https://t.me/vali");
+
+  fireEvent.click(button("Yana ko'rsatish"));
+  fireEvent.click(await screen.findByRole("button", { name: /Gani/ }));
+  expect(await screen.findByText(/havolani bot sizga yubordi/)).toBeTruthy();
+  expect(requests.at(-1)?.path).toBe("/admin/users/8/link");
+  expect(open).toHaveBeenCalledTimes(1);
+  noButton("Yana ko'rsatish");
+
+  fireEvent.click(button(/Faqat ilovada/));
+  expect(await screen.findByRole("button", { name: /Sobir/ })).toBeTruthy();
+  noButton(/Vali Aliyev/);
+  open.mockRestore();
+});
+
+test("the button under the bot's answer opens the list, but only for the admin", async () => {
+  window.history.replaceState(null, "", "/?screen=users");
+  const people = { counts: COUNTS, users: [VALI] };
+  fakeServer({ "POST /auth/telegram": ADMIN_LOGIN, "GET /admin/users?group=started": people });
+  const { unmount } = render(<App />);
+  expect(await screen.findByRole("button", { name: /Vali Aliyev/ })).toBeTruthy();
+  unmount();
+
+  openInTelegram();
+  fakeServer({});
+  render(<App />);
+  expect(await screen.findByRole("button", { name: "O'yin yaratish" })).toBeTruthy();
+  window.history.replaceState(null, "", "/");
+});
+
 // Results of past games
 
 test("the profile shows totals and past games", async () => {

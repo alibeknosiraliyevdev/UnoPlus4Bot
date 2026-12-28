@@ -33,6 +33,17 @@ async def notify_admin(bot: Bot, admin_id: int | None, complaint: Complaint, use
         await notify(bot, admin_id, texts.complaint(complaint, user))
 
 
+async def send_profile_link(bot: Bot, admin_id: int, user: User) -> bool:
+    """Send the admin the user's name, which opens the profile when tapped."""
+    message = texts.profile_link(user)
+    try:
+        await bot.send_message(admin_id, **message.as_kwargs())
+    except TelegramAPIError as error:
+        logger.warning("Profile link not delivered: %s", error.message)
+        return False
+    return True
+
+
 async def notify_player_joined(bot: Bot, info: RoomInfo, player: User, owner: User) -> None:
     # In a private chat, the chat ID is the user's Telegram ID.
     chat_id = info.room.telegram_chat_id or owner.telegram_id

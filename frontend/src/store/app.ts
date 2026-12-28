@@ -1,13 +1,13 @@
 import { create } from "zustand";
 
 import * as api from "../services/api";
-import { getInitData, getInvitationCode, vibrate } from "../services/telegram";
+import { getInitData, getInvitationCode, isOpenedForUsers, openChat, vibrate } from "../services/telegram";
 import { errorText } from "../services/texts";
 import { watch } from "../services/updates";
-import type { Game, Me, Room } from "../types/api";
+import type { Game, Me, Person, Room } from "../types/api";
 
 export type Screen =
-  | { name: "home" | "profile" | "leaderboard" | "rules" | "complaint" }
+  | { name: "home" | "profile" | "leaderboard" | "rules" | "complaint" | "users" }
   | { name: "lobby"; roomId: string }
   | { name: "game"; gameId: string };
 
@@ -16,6 +16,7 @@ interface AppState {
   failure: string;
   me: Me | null;
   hasVoiceChat: boolean;
+  isAdmin: boolean;
   screen: Screen;
   room: Room | null;
   game: Game | null;
@@ -45,6 +46,8 @@ interface AppState {
   /** Say something to the other players in the game or the room. Returns what went wrong, if anything. */
   sendMessage(text: string): Promise<string | null>;
   sendComplaint(text: string): Promise<void>;
+  /** As the admin, open the chat with someone. */
+  openPerson(person: Person): Promise<void>;
 }
 
 const lastMessageId = (game: Game) => game.messages.at(-1)?.id ?? 0;
@@ -113,6 +116,7 @@ export const useApp = create<AppState>()((set, get) => {
     failure: "",
     me: null,
     hasVoiceChat: false,
+    isAdmin: false,
     screen: { name: "home" },
     room: null,
     game: null,
@@ -128,8 +132,9 @@ export const useApp = create<AppState>()((set, get) => {
       }
       set({ status: "loading" });
       try {
-        const { user, voice_chat } = await api.signIn();
-        set({ me: user, hasVoiceChat: voice_chat, status: "ready" });
+        const { user, voice_chat, is_admin } = await api.signIn();
+        set({ me: user, hasVoiceChat: voice_chat, isAdmin: is_admin, status: "ready" });
+        if (is_admin && isOpenedForUsers()) set({ screen: { name: "users" } });
       } catch (error) {
         set({ status: "failed", failure: errorText(error) });
         return;
@@ -216,6 +221,18 @@ export const useApp = create<AppState>()((set, get) => {
         await api.complain(text);
         get().go({ name: "home" });
         set({ message: "Shikoyatingiz qabul qilindi. Rahmat!" });
+      });
+    },
+
+    async openPerson({ id, username }) {
+      if (username) {
+        openChat(username);
+        return;
+      }
+      // Telegram lets the app open a chat only by username. A bot's message can link to anyone.
+      await perform(async () => {
+        await api.sendProfileLink(id);
+        set({ message: "Bu odamning username'i yo'q. Profiliga havolani bot sizga yubordi." });
       });
     },
   };

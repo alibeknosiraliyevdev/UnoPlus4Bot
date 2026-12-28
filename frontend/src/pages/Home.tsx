@@ -20,7 +20,7 @@ function roomTitle(room: Room): string {
 }
 
 export function Home() {
-  const { go, enterRoom, busy } = useApp();
+  const { go, enterRoom, busy, isAdmin } = useApp();
   const rooms = useLoaded(getRooms);
   const [code, setCode] = useState("");
 
@@ -100,6 +100,11 @@ export function Home() {
         <Button kind="plain" onClick={() => go({ name: "complaint" })}>
           Shikoyatlar
         </Button>
+        {isAdmin && (
+          <Button kind="plain" className="col-span-2" onClick={() => go({ name: "users" })}>
+            Foydalanuvchilar
+          </Button>
+        )}
       </nav>
     </main>
   );

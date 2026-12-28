@@ -1,4 +1,6 @@
-import type { Color, Game, HistoryRow, LeaderboardRow, Me, Room, Statistics } from "../types/api";
+import type {
+  AudienceGroup, Color, Game, HistoryRow, LeaderboardRow, Me, People, Room, Statistics,
+} from "../types/api";
 import { getInitData } from "./telegram";
 
 /** The server refused the request. `code` says why. */
@@ -58,6 +60,7 @@ export interface Login {
   user: Me;
   /** Whether the server can connect friends by voice. */
   voice_chat: boolean;
+  is_admin: boolean;
 }
 
 export async function signIn(): Promise<Login> {
@@ -110,6 +113,13 @@ export const complain = (text: string) => request<void>("POST", "/complaints", {
 export const getStatistics = () => request<Statistics>("GET", "/users/me/stats");
 export const getHistory = () => request<HistoryRow[]>("GET", "/users/me/history");
 export const getLeaderboard = () => request<LeaderboardRow[]>("GET", "/leaderboard");
+
+/** For the admin. `before` is the ID of the last person already shown. */
+export const getPeople = (group: AudienceGroup, before?: number) =>
+  request<People>("GET", `/admin/users?group=${group}${before ? `&before=${before}` : ""}`);
+/** Have the bot send the admin a link to someone's profile. */
+export const sendProfileLink = (userId: number) =>
+  request<void>("POST", `/admin/users/${userId}/link`);
 
 export async function joinRoom(code: string): Promise<Room> {
   const room = await request<{ id: string }>("GET", `/rooms/by-code/${encodeURIComponent(code)}`);

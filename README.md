@@ -36,6 +36,7 @@ Then fill in `.env`:
 | `BOT_TOKEN`         | bot            |         | Token from @BotFather                             |
 | `ADMIN_ID`          |                |         | Telegram ID of the admin: complaints, stats, broadcasts |
 | `LOG_LEVEL`         |                | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
+| `BACKUP_PASSWORD`   | backups        |         | At least 12 characters. Encrypts the daily backup, see "Backups" |
 | `JWT_SECRET`        | API            |         | At least 32 random characters that sign sessions  |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | voice chat | | A LiveKit project. Without all three, voice chat is hidden |
 | `POSTGRES_PASSWORD` | database       |         | Any password, chosen before the first start       |
@@ -182,6 +183,39 @@ To switch voice chat off, delete the three variables. LiveKit's free plan (check
 has 5,000 minutes a month, counted for each connected person, so four friends use up 120 in half an
 hour. When they run out, joining fails until the next month and nothing is charged; the game itself is
 not affected.
+
+### Backups
+
+Every morning at 09:00 Uzbek time the bot sends the admin the whole database in one encrypted file,
+`uno-2026-12-29.backup`. It is in the chat with the bot, so it survives even if everything on Railway is
+deleted.
+
+To switch it on, open `app` on Railway, then Variables, and enter `BACKUP_PASSWORD`: at least 12
+characters. After the restart the log says "Daily backups are on", and the first file comes at once if it
+is past 09:00. **Keep the password somewhere outside Railway too. Without it nobody can open the files.**
+A new password applies to new files only.
+
+To see whether a file can be opened and what is in it, download it from the chat and run in `backend/`:
+
+```powershell
+python -m scripts.restore_backup C:\path\to\uno-2026-12-29.backup --check
+```
+
+To restore it after a loss:
+
+1. On Railway, add a new, empty PostgreSQL database and copy its `DATABASE_PUBLIC_URL`.
+2. Run in `backend/`. The command refuses a database that already has tables.
+
+   ```powershell
+   $env:DATABASE_URL = "postgresql://..."
+   python -m scripts.restore_backup C:\path\to\uno-2026-12-29.backup
+   Remove-Item Env:DATABASE_URL
+   ```
+
+3. Let `DATABASE_URL` of `app` point to the new database. What happened after the backup is lost.
+
+Railway can also keep its own backups: open the database, then the Backups tab, and choose a schedule.
+They are quicker to restore, but are deleted together with the data when the volume is wiped.
 
 Settings that only production uses:
 

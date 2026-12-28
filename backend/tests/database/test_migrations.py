@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "removal_votes",
     "user_activity",
     "daily_reports",
+    "daily_backups",
     "complaints",
     "game_notices",
 }

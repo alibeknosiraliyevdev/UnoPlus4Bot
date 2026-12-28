@@ -13,6 +13,7 @@ from aiogram.methods import (
     CopyMessage,
     GetChatMember,
     GetMe,
+    SendDocument,
     SendMessage,
     SetChatMenuButton,
     SetMyCommands,
@@ -55,6 +56,7 @@ def env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     for name in (
         "BOT_TOKEN",
         "ADMIN_ID",
+        "BACKUP_PASSWORD",
         "JWT_SECRET",
         "LOG_LEVEL",
         "RUN_BOT",
@@ -80,6 +82,7 @@ class FakeTelegram(BaseSession):
     def __init__(self) -> None:
         super().__init__()
         self.sent: list[SendMessage] = []
+        self.documents: list[SendDocument] = []
         self.commands: list[str] = []
         # Menus set for single chats, and chats Telegram does not know.
         self.chat_commands: dict[int, list[str]] = {}
@@ -144,6 +147,16 @@ class FakeTelegram(BaseSession):
                     raise TelegramBadRequest(method, f"Bad Request: {member}")
                 user = User(id=method.user_id, is_bot=False, first_name="User")
                 return member or ChatMemberMember(user=user)
+            case SendDocument():
+                assert isinstance(method.chat_id, int)
+                if method.chat_id in self.blocked_by:
+                    raise TelegramForbiddenError(method, "bot was blocked by the user")
+                self.documents.append(method)
+                return Message(
+                    message_id=len(self.documents),
+                    date=datetime.now(UTC),
+                    chat=Chat(id=method.chat_id, type="private"),
+                )
             case SendMessage():
                 assert isinstance(method.chat_id, int)
                 if method.chat_id in self.blocked_by:
@@ -178,7 +191,7 @@ def bot(telegram: FakeTelegram) -> Bot:
 # Database
 
 
-async def _execute_on_server(server: URL, statement: str) -> None:
+async def execute_on_server(server: URL, statement: str) -> None:
     engine = create_async_engine(server, poolclass=NullPool, isolation_level="AUTOCOMMIT")
     async with engine.connect() as connection:
         await connection.execute(text(statement))
@@ -191,13 +204,13 @@ def alembic_config() -> Iterator[Config]:
     server = DatabaseSettings().url
     name = f"uno_test_{uuid4().hex}"
     try:
-        asyncio.run(_execute_on_server(server, f"CREATE DATABASE {name}"))
+        asyncio.run(execute_on_server(server, f"CREATE DATABASE {name}"))
     except OSError as error:
         pytest.fail(f"PostgreSQL is not reachable, run `python -m scripts.dev_db start`: {error}")
     config = Config(ALEMBIC_INI)
     config.attributes["url"] = server.set(database=name)
     yield config
-    asyncio.run(_execute_on_server(server, f"DROP DATABASE {name} WITH (FORCE)"))
+    asyncio.run(execute_on_server(server, f"DROP DATABASE {name} WITH (FORCE)"))
 
 
 @pytest.fixture(scope="session")

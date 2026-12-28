@@ -1,6 +1,7 @@
 """Everything the bot says. Messages are plain text, so names need no escaping."""
 
 from collections.abc import Sequence
+from datetime import date
 
 from aiogram import types
 from aiogram.utils.formatting import Text, TextMention
@@ -8,6 +9,7 @@ from aiogram.utils.formatting import Text, TextMention
 from app.models import Complaint, GameResult, RoomStatus, User, UserStatistics
 from app.services.activity import UZBEK_TIME, ActivityReport
 from app.services.audience import AudienceGroup
+from app.services.backup import Contents
 from app.services.complaints import MAX_COMPLAINT_LENGTH
 from app.services.errors import RoomErrorCode
 from app.services.rooms import RoomInfo
@@ -108,6 +110,10 @@ ADMIN_HELP = "\n\nSiz adminsiz:\n" + "\n".join(
     f"/{name} - {text}" for name, text in ADMIN_COMMANDS.items()
 )
 
+BACKUP_TOO_LARGE = (
+    "Bazaning bugungi nusxasi juda katta, Telegram uni qabul qilmaydi. Nusxani boshqa joyda "
+    "saqlash kerak."
+)
 PEOPLE_BUTTON = "Ro'yxatni ochish"
 SEND_BUTTON = "Yuborish"
 WRITE_BROADCAST = (
@@ -223,6 +229,14 @@ def profile_link(user: User) -> Text:
         TextMention(user.full_name, user=person),
         f"\nID {user.telegram_id}\n\n"
         "Profilini ochish uchun ismini bosing. Bosilmasa, bu odam profilini yopib qo'ygan.",
+    )
+
+
+def backup(day: date, contents: Contents) -> str:
+    return (
+        f"Bazaning nusxasi, {day:%d.%m.%Y}\n"
+        f"Foydalanuvchilar: {contents.count('users')}, o'yinlar: {contents.count('games')}\n\n"
+        "Fayl shifrlangan va faqat BACKUP_PASSWORD paroli bilan ochiladi."
     )
 
 

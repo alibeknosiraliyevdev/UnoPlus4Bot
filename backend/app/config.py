@@ -74,6 +74,8 @@ class ApiSettings(Settings):
     livekit_url: str = ""
     livekit_api_key: str = ""
     livekit_api_secret: SecretStr = SecretStr("")
+    # Encrypts the daily backup the admin gets. Without it there are no backups.
+    backup_password: SecretStr = SecretStr("")
 
     @property
     def voice_server(self) -> VoiceServer | None:

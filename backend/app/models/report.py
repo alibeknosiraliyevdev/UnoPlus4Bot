@@ -14,3 +14,12 @@ class DailyReport(Base):
 
     day: Mapped[date] = mapped_column(primary_key=True)
     sent_at: Mapped[CreatedAt]
+
+
+class DailyBackup(Base):
+    """The backup of that day, in Uzbek time, went out."""
+
+    __tablename__ = "daily_backups"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    sent_at: Mapped[CreatedAt]

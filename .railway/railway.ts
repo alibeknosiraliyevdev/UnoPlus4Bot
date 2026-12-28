@@ -17,6 +17,7 @@ export default defineRailway(() => {
       // Entered on Railway, never in this file.
       BOT_TOKEN: preserve(),
       ADMIN_ID: preserve(),
+      BACKUP_PASSWORD: preserve(),
       LIVEKIT_URL: preserve(),
       LIVEKIT_API_KEY: preserve(),
       LIVEKIT_API_SECRET: preserve(),

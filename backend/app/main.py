@@ -16,6 +16,7 @@ from app.api.errors import register_error_handlers
 from app.api.mini_app import MINI_APP, MiniApp
 from app.api.v1 import router
 from app.bot.main import keep_receiving_updates
+from app.bot.services.daily_backup import run_daily_backups, usable_password
 from app.bot.services.daily_report import run_daily_reports
 from app.config import ApiSettings, DatabaseSettings
 from app.database import create_sessions
@@ -66,6 +67,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             if settings.admin_id is not None:
                 reports = run_daily_reports(bot, sessions, settings.admin_id)
                 background.append(asyncio.create_task(reports))
+                if password := usable_password(settings.backup_password.get_secret_value()):
+                    backups = run_daily_backups(bot, sessions, url, settings.admin_id, password)
+                    background.append(asyncio.create_task(backups))
         yield
         for task in background:
             task.cancel()

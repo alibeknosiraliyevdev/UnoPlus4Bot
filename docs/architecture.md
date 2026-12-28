@@ -134,6 +134,18 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
   is missing. It adds the row and sends in one transaction, so a failed send is tried again a minute
   later and two processes never both send. An admin who blocked the bot is not asked again that day.
 
+### Backups
+
+- With `ADMIN_ID` and `BACKUP_PASSWORD` set, the process that runs the bot also sends the admin a backup
+  every morning, in the same way as the report. `daily_backups` has a row for each day it went out.
+- `pg_dump` must not be older than the server, whose version Railway decides. So `services/backup.py`
+  copies the rows with `COPY` in one read-only transaction, which shows all tables at one moment and
+  does not hold up the game. The tables themselves come from the migrations: the file names the one it
+  was made at, and restoring goes to that one, loads the rows and then applies the later ones.
+- The file is a ZIP archive encrypted with AES-256-GCM. The key comes from the password through scrypt.
+  A wrong password and a damaged file are both noticed before anything is written.
+- Telegram takes at most 50 MB from a bot. If the file gets larger, the admin is told instead.
+
 ### Complaints
 
 - A complaint from the bot or from `POST /complaints` is saved first and then sent to the Telegram user in
@@ -230,6 +242,7 @@ backend/
     realtime/          * WebSockets, the clock and messages about games
   scripts/dev_db.py    * local database without Docker
   scripts/dev_login.py * sign-in links for a normal browser
+  scripts/restore_backup.py * puts a backup into an empty database
   tests/               * backend tests
   requirements.txt     * runtime dependencies
   requirements-dev.txt * plus test and lint tools
@@ -286,6 +299,10 @@ erDiagram
         timestamptz updated_at
     }
     daily_reports {
+        date day PK "in Uzbek time"
+        timestamptz sent_at
+    }
+    daily_backups {
         date day PK "in Uzbek time"
         timestamptz sent_at
     }

@@ -43,7 +43,7 @@ async def test_start_deals_seven_cards(players: list[Player]) -> None:
 
     assert len(game["hand"]) in (7, 9)  # nine if the first card was Draw Two
     assert [p["id"] for p in game["players"]] == [p.id for p in players]
-    assert 28 < game["seconds_left"] <= 30
+    assert 18 < game["seconds_left"] <= 20
 
 
 async def test_each_player_sees_only_their_own_cards(players: list[Player]) -> None:
@@ -142,7 +142,7 @@ async def test_expired_turn_passes_when_anyone_looks(
     state = (await other.get(f"/games/{game['id']}")).json()
 
     assert state["current_player_id"] != current.id
-    assert state["seconds_left"] > 28
+    assert state["seconds_left"] > 18
     counts = {p["id"]: p["card_count"] for p in state["players"]}
     assert counts[current.id] == before + first_draw(game)
     assert error(await current.act(game["id"], "draw")) == (409, "not_your_turn")

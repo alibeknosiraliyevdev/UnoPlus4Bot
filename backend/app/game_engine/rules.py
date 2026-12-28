@@ -9,7 +9,7 @@ MAX_PLAYERS = 10
 HAND_SIZE = 7
 UNO_PENALTY = 1
 # How long to wait for a decision before calling `UnoGame.timeout`. The engine has no clock.
-TURN_SECONDS = 30
+TURN_SECONDS = 20
 
 
 class ErrorCode(StrEnum):

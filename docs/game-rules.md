@@ -43,7 +43,7 @@ recorded shout when it changes.
 
 ## Time limit
 
-Each decision has 30 seconds. After that the game decides:
+Each decision has 20 seconds. After that the game decides:
 
 | Waiting for            | Result                                                                    |
 | ---------------------- | ------------------------------------------------------------------------- |

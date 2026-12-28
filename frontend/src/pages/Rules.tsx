@@ -82,7 +82,7 @@ export function Rules() {
       <Section title="Vaqt">
         <Points
           items={[
-            "Har bir yurishga 30 soniya beriladi. Ulgurmasangiz, bitta karta olasiz va navbat o'tadi.",
+            "Har bir yurishga 20 soniya beriladi. Ulgurmasangiz, bitta karta olasiz va navbat o'tadi.",
             "Ketma-ket 3 marta yurmagan o'yinchi chiqariladi. Navbatini o'tkazib yuborgan o'yinchini boshqalar ovoz berib ham chiqarishi mumkin.",
             "O'yindan chiqib ketish mag'lubiyat hisoblanadi.",
           ]}

@@ -838,7 +838,7 @@ test("the rules can be read from the home screen", async () => {
 
   expect(await screen.findByRole("heading", { name: "Qoidalar" })).toBeTruthy();
   expect(screen.getByRole("img", { name: "Rang tanlash +4" })).toBeTruthy();
-  expect(screen.getByText(/30 soniya/)).toBeTruthy();
+  expect(screen.getByText(/20 soniya/)).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Orqaga" }));
   expect(await screen.findByRole("button", { name: "Qoidalar" })).toBeTruthy();

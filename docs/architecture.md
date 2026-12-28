@@ -44,7 +44,7 @@ a code and changes nothing. Three outputs have different audiences:
 2. Lock the game's room row. Joining, leaving, starting and playing all take this lock first, so
    changes to a room and its game happen one at a time.
 3. Check that the user plays in this game. To anyone else the game does not exist.
-4. If the 30 seconds are over, apply the timeout.
+4. If the 20 seconds are over, apply the timeout.
 5. If this player already sent the same `action_id`, return the current state. Otherwise let the engine
    apply the action.
 6. Save the state, a history row and, at the end of a game, the results and statistics, in one
@@ -427,7 +427,7 @@ Statuses are text with a CHECK constraint instead of PostgreSQL enums, which are
 - Only members of a Telegram group can join its room.
 - A game goes on until only one player has cards. The first to run out of cards wins.
 - A player who leaves is removed from the game. If nobody has won yet, the last one remaining wins.
-- A decision has 30 seconds. Then the player draws one card and loses the turn.
+- A decision has 20 seconds. Then the player draws one card and loses the turn.
 - A player who misses three turns in a row is out, as if they had left.
 - The others can vote out a player who has missed a turn and is missing another; more than half of
   them must agree. A vote counts until that player does something.

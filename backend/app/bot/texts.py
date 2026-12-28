@@ -71,7 +71,7 @@ RULES = (
     "va boshqalar sizni tutib olsa, 1 ta karta olasiz.\n"
     "\n"
     "Vaqt\n"
-    "• Har bir yurishga 30 soniya beriladi. Ulgurmasangiz, bitta karta olasiz va navbat o'tadi.\n"
+    "• Har bir yurishga 20 soniya beriladi. Ulgurmasangiz, bitta karta olasiz va navbat o'tadi.\n"
     "• Ketma-ket 3 marta yurmagan o'yinchi chiqariladi. Navbatini o'tkazib yuborgan "
     "o'yinchini boshqalar ovoz berib ham chiqarishi mumkin.\n"
     "• O'yindan chiqib ketish mag'lubiyat hisoblanadi.\n"

@@ -194,7 +194,7 @@ async def test_turn_passes_when_the_time_is_up(
         state = await socket.until(lambda g: g["version"] > game["version"])
 
     assert state["decision"] > game["decision"]
-    assert state["seconds_left"] > 25
+    assert state["seconds_left"] > 15
 
 
 async def test_state_is_repeated_without_changes(

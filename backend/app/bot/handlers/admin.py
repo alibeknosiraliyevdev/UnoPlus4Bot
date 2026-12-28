@@ -32,10 +32,13 @@ def _is_not_command(message: Message) -> bool:
     return not _is_command(message)
 
 
-async def handle_stats(message: Message, sessions: Sessions) -> None:
+async def handle_stats(message: Message, sessions: Sessions, web_app_url: str | None) -> None:
     async with sessions() as db:
         report = await get_report(db)
-    await message.answer(texts.activity_report(report))
+    keyboard = keyboards.stats(web_app_url)
+    await message.answer(
+        texts.activity_report(report, with_days=keyboard is None), reply_markup=keyboard
+    )
 
 
 async def handle_users(message: Message, sessions: Sessions, web_app_url: str | None) -> None:

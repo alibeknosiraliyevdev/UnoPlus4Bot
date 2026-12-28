@@ -65,7 +65,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if settings.run_bot:
             background.append(asyncio.create_task(keep_receiving_updates(bot, sessions, settings)))
             if settings.admin_id is not None:
-                reports = run_daily_reports(bot, sessions, settings.admin_id)
+                reports = run_daily_reports(bot, sessions, settings.admin_id, settings.web_app_url)
                 background.append(asyncio.create_task(reports))
                 if password := usable_password(settings.backup_password.get_secret_value()):
                     backups = run_daily_backups(bot, sessions, url, settings.admin_id, password)

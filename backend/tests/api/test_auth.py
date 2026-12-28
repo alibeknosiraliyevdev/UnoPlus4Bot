@@ -111,4 +111,4 @@ async def test_everything_but_signing_in_needs_a_session(http: AsyncClient) -> N
             assert error(response) == (401, "unauthorized"), path
             checked += 1
 
-    assert checked >= 20
+    assert checked >= 21

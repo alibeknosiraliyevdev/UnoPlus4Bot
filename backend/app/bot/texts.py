@@ -114,6 +114,7 @@ BACKUP_TOO_LARGE = (
     "Bazaning bugungi nusxasi juda katta, Telegram uni qabul qilmaydi. Nusxani boshqa joyda "
     "saqlash kerak."
 )
+STATS_BUTTON = "Statistikani ochish"
 PEOPLE_BUTTON = "Ro'yxatni ochish"
 SEND_BUTTON = "Yuborish"
 WRITE_BROADCAST = (
@@ -257,8 +258,17 @@ def broadcast_done(sent: int, failed: int) -> str:
     return text
 
 
-def activity_report(report: ActivityReport, *, daily: bool = False) -> str:
-    """Day by day, newest first: today, or yesterday in the morning report."""
+def activity_report(report: ActivityReport, *, daily: bool = False, with_days: bool = True) -> str:
+    """Today, or yesterday in the morning report.
+
+    Then the days before it, unless a button to the Mini App shows them better.
+    """
+    if not with_days:
+        last = report.days[0]
+        return (
+            f"{'Kunlik hisobot, kecha' if daily else 'Statistika, bugun'} ({last.day:%d.%m})\n\n"
+            f"Faol odamlar: {last.active}\nYangi odamlar: {last.new}\nO'yinlar: {last.games}"
+        )
     lines = []
     for n, counts in enumerate(report.days):
         day = (

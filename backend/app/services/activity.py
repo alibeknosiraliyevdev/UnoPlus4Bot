@@ -41,6 +41,8 @@ class ActivityReport:
     """Today first."""
     active: int
     """Different people active on any of these days."""
+    active_since: date | None
+    """The first day on which active people were counted."""
     users: int
 
 
@@ -72,5 +74,6 @@ async def get_report(db: AsyncSession, days: int = 7, last: date | None = None) 
     return ActivityReport(
         days=counts,
         active=await db.scalar(everyone) or 0,
+        active_since=await db.scalar(select(func.min(UserActivity.day))),
         users=await db.scalar(select(func.count()).select_from(User)) or 0,
     )

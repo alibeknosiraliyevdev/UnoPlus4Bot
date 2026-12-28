@@ -33,6 +33,17 @@ export interface People {
   users: Person[];
 }
 
+/** How many people came and played, for the admin. Days are in Uzbek time. */
+export interface Activity {
+  /** Today first. */
+  days: { day: string; active: number; new: number; games: number }[];
+  /** Different people active on any of the days. */
+  active: number;
+  /** The first day on which active people were counted. */
+  active_since: string | null;
+  users: number;
+}
+
 export interface Room {
   id: string;
   mode: "private" | "group" | "quick";

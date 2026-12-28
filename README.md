@@ -60,8 +60,10 @@ Then fill in `.env`:
 The "Shikoyatlar" button in the chat and in the Mini App does the same as `/complaint`. The bot can
 write to the admin only after the admin has pressed Start in it.
 
-`/stats` shows, for each of the last 7 days in Uzbek time, how many people were active (wrote to the
-bot or opened the Mini App), how many came for the first time and how many games started. With
+The "Statistika" screen of the Mini App, which only the admin has, shows for each of the last 7 or 30
+days in Uzbek time how many people were active (wrote to the bot or opened the Mini App), how many came
+for the first time and how many games started. `/stats` gives today's numbers and a button that opens
+the screen; without a Mini App it lists the last 7 days. With
 `/broadcast` the admin writes one message, text or a photo, video or file, and confirms it; the bot
 then copies it to every user, about 20 a second, and reports how many it reached. People who blocked
 the bot, or only opened the Mini App and never pressed Start, cannot get it. The admin's menu lists
@@ -75,8 +77,7 @@ who came before 28 December 2026, when this began to be recorded, if it is not k
 pressed Start. They move to the right list when they write to the bot. `/users` in the bot tells how
 many people are in each list and has a button that opens the screen.
 
-Every morning at 09:00 Uzbek time the bot also sends the admin the same numbers, from yesterday back
-over 7 days. If the server was down at 09:00, the report comes when it is back up.
+Every morning at 09:00 Uzbek time the bot also sends the admin yesterday's numbers with that button. If the server was down at 09:00, the report comes when it is back up.
 
 The first time someone presses Start, even through an invitation link, the bot also sends the rules.
 After that they come with `/rules`, the "Qoidalar" button in the chat, or the "Qoidalar" screen of the

@@ -8,6 +8,7 @@ import { Leaderboard } from "./pages/Leaderboard";
 import { Lobby } from "./pages/Lobby";
 import { Profile } from "./pages/Profile";
 import { Rules } from "./pages/Rules";
+import { Stats } from "./pages/Stats";
 import { Users } from "./pages/Users";
 import { useApp } from "./store/app";
 
@@ -20,6 +21,7 @@ const SCREENS = {
   rules: Rules,
   complaint: Complaint,
   users: Users,
+  stats: Stats,
 };
 
 export default function App() {

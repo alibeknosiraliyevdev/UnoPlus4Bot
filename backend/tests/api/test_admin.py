@@ -4,7 +4,7 @@ import pytest
 from conftest import FakeTelegram
 from httpx2 import AsyncClient
 
-from api.helpers import Player, error, fields, sign, sign_in
+from api.helpers import Player, error, fields, sign, sign_in, start_game
 from app.database import Sessions
 from app.repositories.users import save_user
 from app.services import audience
@@ -44,8 +44,22 @@ async def test_only_the_admin_sees_the_users(http: AsyncClient, telegram: FakeTe
 
     assert login["is_admin"] is False
     assert error(await player.get("/admin/users")) == (403, "forbidden")
+    assert error(await player.get("/admin/stats")) == (403, "forbidden")
     assert error(await player.post(f"/admin/users/{player.id}/link")) == (403, "forbidden")
     assert telegram.sent == []
+
+
+async def test_the_statistics_of_the_last_days(http: AsyncClient, admin: Player) -> None:
+    await start_game(await sign_in(http, 1), await sign_in(http, 2))
+
+    week = (await admin.get("/admin/stats")).json()
+    month = (await admin.get("/admin/stats?days=30")).json()
+
+    today = week["days"][0]
+    assert today == {"day": week["active_since"], "active": 3, "new": 3, "games": 1}
+    assert (len(week["days"]), len(month["days"])) == (7, 30)
+    assert (week["active"], week["users"]) == (3, 3)
+    assert error(await admin.get("/admin/stats?days=1000")) == (422, "invalid_request")
 
 
 async def test_people_are_listed_by_what_they_opened(

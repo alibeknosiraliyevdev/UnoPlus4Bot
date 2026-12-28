@@ -4,6 +4,7 @@ import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramNetworkError
 from aiogram.methods import SendMessage
+from aiogram.types import InlineKeyboardMarkup
 from conftest import FakeTelegram
 from services.test_users import register
 from sqlalchemy import func, select
@@ -45,6 +46,18 @@ async def test_the_admin_gets_yesterday_once_a_day(
 
     assert await send_daily_report(bot, sessions, ADMIN, MORNING.replace(hour=15))
     assert len(telegram.sent) == 1
+
+
+async def test_the_report_has_a_button_to_the_mini_app(
+    bot: Bot, telegram: FakeTelegram, sessions: Sessions
+) -> None:
+    await send_daily_report(bot, sessions, ADMIN, MORNING, "https://uno.example")
+
+    [message] = telegram.sent
+    assert message.text == (
+        "Kunlik hisobot, kecha (21.12)\n\nFaol odamlar: 0\nYangi odamlar: 0\nO'yinlar: 0"
+    )
+    assert isinstance(message.reply_markup, InlineKeyboardMarkup)
 
 
 async def test_a_report_that_could_not_go_out_is_sent_later(

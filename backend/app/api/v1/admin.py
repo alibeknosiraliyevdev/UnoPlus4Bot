@@ -1,12 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.dependencies import AppSettings, Db, TelegramBot, require_admin
 from app.bot.services.notifications import send_profile_link
 from app.models import User
+from app.schemas.activity import Activity
 from app.schemas.users import People, Person
+from app.services.activity import get_report
 from app.services.audience import AudienceGroup, count_audience, list_audience
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+
+
+@router.get("/stats")
+async def stats(db: Db, days: Annotated[int, Query(ge=1, le=90)] = 7) -> Activity:
+    """The last days, today included."""
+    return Activity.model_validate(await get_report(db, days))
 
 
 @router.get("/users")

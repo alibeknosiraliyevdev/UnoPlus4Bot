@@ -1,13 +1,13 @@
 import { create } from "zustand";
 
 import * as api from "../services/api";
-import { getInitData, getInvitationCode, isOpenedForUsers, openChat, vibrate } from "../services/telegram";
+import { getInitData, getInvitationCode, getRequestedScreen, openChat, vibrate } from "../services/telegram";
 import { errorText } from "../services/texts";
 import { watch } from "../services/updates";
 import type { Game, Me, Person, Room } from "../types/api";
 
 export type Screen =
-  | { name: "home" | "profile" | "leaderboard" | "rules" | "complaint" | "users" }
+  | { name: "home" | "profile" | "leaderboard" | "rules" | "complaint" | "users" | "stats" }
   | { name: "lobby"; roomId: string }
   | { name: "game"; gameId: string };
 
@@ -134,7 +134,8 @@ export const useApp = create<AppState>()((set, get) => {
       try {
         const { user, voice_chat, is_admin } = await api.signIn();
         set({ me: user, hasVoiceChat: voice_chat, isAdmin: is_admin, status: "ready" });
-        if (is_admin && isOpenedForUsers()) set({ screen: { name: "users" } });
+        const requested = is_admin && getRequestedScreen();
+        if (requested) set({ screen: { name: requested } });
       } catch (error) {
         set({ status: "failed", failure: errorText(error) });
         return;

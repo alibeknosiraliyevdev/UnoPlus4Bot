@@ -117,7 +117,9 @@ error has the form `{"error": {"code": ..., "details": ...}}`.
 
 - Every update the bot handles and every signed-in API request adds a row `(user_id, day)` to
   `user_activity`, at most one a day, with the day in Uzbek time (UTC+5). `/stats` counts those rows,
-  new users by `created_at` and started games by `started_at`.
+  new users by `created_at` and started games by `started_at`. So does `GET /admin/stats` for the Mini
+  App. `active_since` in its answer is the first day with a row, so that earlier days are shown as not
+  counted instead of as zero.
 - `GET /admin/users` lists people, 50 at a time, by two marks. `users.started_bot` is set by any private message to the bot, which takes
   pressing Start, and `users.opened_app` by signing in to the Mini App. `started_bot` is NULL for
   people who came before the rules were sent on the first Start, until they write again. Nothing

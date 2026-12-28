@@ -49,9 +49,11 @@ export function getInvitationCode(): string | null {
   return window.Telegram?.WebApp.initDataUnsafe.start_param ?? null;
 }
 
-/** Whether the button under the bot's answer to /users opened the app. */
-export const isOpenedForUsers = () =>
-  new URLSearchParams(window.location.search).get("screen") === "users";
+/** The admin's screen that a button under the bot's message asks for. */
+export function getRequestedScreen(): "users" | "stats" | null {
+  const name = new URLSearchParams(window.location.search).get("screen");
+  return name === "users" || name === "stats" ? name : null;
+}
 
 export function shareLink(link: string, text: string): void {
   openLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);

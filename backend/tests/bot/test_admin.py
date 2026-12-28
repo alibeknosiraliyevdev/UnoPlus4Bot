@@ -35,6 +35,23 @@ async def test_the_admin_sees_who_was_active_today(client: Client) -> None:
     assert "Jami foydalanuvchilar: 3" in report
 
 
+async def test_the_admin_opens_the_statistics(
+    bot: Bot, telegram: FakeTelegram, sessions: Sessions
+) -> None:
+    client = Client(bot, telegram, sessions)
+    client.dispatcher = create_dispatcher(sessions, ADMIN, "https://uno.example")
+    await client.send(ALI, "/start")
+
+    [(_, text)] = await client.send(ADMIN, "/stats")
+
+    assert text.startswith("Statistika, bugun (")
+    assert text.endswith("Faol odamlar: 2\nYangi odamlar: 2\nO'yinlar: 0")
+    markup = telegram.sent[-1].reply_markup
+    assert isinstance(markup, InlineKeyboardMarkup)
+    app = markup.inline_keyboard[0][0].web_app
+    assert app and app.url == "https://uno.example/?screen=stats"
+
+
 async def test_the_admin_opens_the_list_of_users(
     bot: Bot, telegram: FakeTelegram, sessions: Sessions
 ) -> None:

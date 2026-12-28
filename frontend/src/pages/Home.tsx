@@ -101,9 +101,15 @@ export function Home() {
           Shikoyatlar
         </Button>
         {isAdmin && (
-          <Button kind="plain" className="col-span-2" onClick={() => go({ name: "users" })}>
-            Foydalanuvchilar
-          </Button>
+          <>
+            <Button kind="plain" onClick={() => go({ name: "stats" })}>
+              Statistika
+            </Button>
+            {/* A long word, which must fit on narrow screens. */}
+            <Button kind="plain" className="px-1!" onClick={() => go({ name: "users" })}>
+              Foydalanuvchilar
+            </Button>
+          </>
         )}
       </nav>
     </main>

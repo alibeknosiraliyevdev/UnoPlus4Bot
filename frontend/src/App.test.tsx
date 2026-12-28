@@ -874,6 +874,62 @@ test("the button under the bot's answer opens the list, but only for the admin",
   window.history.replaceState(null, "", "/");
 });
 
+// The admin's statistics
+
+const DAYS = Array.from({ length: 30 }, (_, n) => ({
+  day: new Date(Date.UTC(2026, 11, 28 - n)).toISOString().slice(0, 10), active: 9 - (n % 7), new: n, games: 0,
+}));
+const activity = (days: number) => ({
+  days: DAYS.slice(0, days), active: days + 100, active_since: "2026-12-22", users: 321,
+});
+const STATS = {
+  "POST /auth/telegram": ADMIN_LOGIN, "GET /admin/stats?days=7": activity(7), "GET /admin/stats?days=30": activity(30),
+};
+const chart = (name: string) => screen.getByRole("slider", { name: `${name}, kunni tanlash` });
+const shown = (name: string) => chart(name).getAttribute("aria-valuetext");
+
+test("the statistics start with today, and one choice of a day moves all the charts", async () => {
+  fakeServer(STATS);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Statistika" }));
+
+  expect(await screen.findByText("321")).toBeTruthy();
+  expect([shown("Faol odamlar"), shown("Yangi odamlar"), shown("O'yinlar")]).toEqual([
+    "bugun: 9", "bugun: 0", "bugun: 0",
+  ]);
+  expect(screen.getByText("107")).toBeTruthy();
+  expect(screen.queryByText(/dan beri sanaladi/)).toBeNull();
+
+  // 25 December 2026 is a Friday.
+  const columns = chart("Yangi odamlar");
+  vi.spyOn(columns, "getBoundingClientRect").mockReturnValue({ left: 10, width: 700 } as DOMRect);
+  fireEvent(columns, new MouseEvent("pointerdown", { bubbles: true, clientX: 10 + 350 }));
+  expect([shown("Faol odamlar"), shown("Yangi odamlar")]).toEqual(["Ju, 25.12: 6", "Ju, 25.12: 3"]);
+
+  fireEvent.keyDown(chart("O'yinlar"), { key: "ArrowLeft" });
+  expect(shown("Yangi odamlar")).toBe("Pa, 24.12: 4");
+  fireEvent.keyDown(chart("O'yinlar"), { key: "End" });
+  fireEvent.keyDown(chart("O'yinlar"), { key: "ArrowRight" });
+  expect(shown("Yangi odamlar")).toBe("bugun: 0");
+});
+
+test("a month does not call days empty on which nobody was counted yet", async () => {
+  window.history.replaceState(null, "", "/?screen=stats");
+  fakeServer(STATS);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "30 kun" }));
+  window.history.replaceState(null, "", "/");
+
+  expect(screen.getByText("130")).toBeTruthy();
+  expect(screen.getByText("Faol odamlar 22.12 dan beri sanaladi.")).toBeTruthy();
+  fireEvent.keyDown(chart("Faol odamlar"), { key: "Home" });
+  expect(shown("Faol odamlar")).toBe("Ya, 29.11: sanalmagan");
+  expect(shown("Yangi odamlar")).toBe("Ya, 29.11: 29");
+  const rows = screen.getAllByRole("row", { hidden: true });
+  expect(rows).toHaveLength(31);
+  expect(rows[30].textContent).toBe("29.11–290");
+});
+
 // Results of past games
 
 test("the profile shows totals and past games", async () => {

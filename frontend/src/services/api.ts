@@ -1,5 +1,5 @@
 import type {
-  AudienceGroup, Color, Game, HistoryRow, LeaderboardRow, Me, People, Room, Statistics,
+  Activity, AudienceGroup, Color, Game, HistoryRow, LeaderboardRow, Me, People, Room, Statistics,
 } from "../types/api";
 import { getInitData } from "./telegram";
 
@@ -114,6 +114,8 @@ export const getStatistics = () => request<Statistics>("GET", "/users/me/stats")
 export const getHistory = () => request<HistoryRow[]>("GET", "/users/me/history");
 export const getLeaderboard = () => request<LeaderboardRow[]>("GET", "/leaderboard");
 
+/** For the admin: the last days, today included. */
+export const getActivity = (days: number) => request<Activity>("GET", `/admin/stats?days=${days}`);
 /** For the admin. `before` is the ID of the last person already shown. */
 export const getPeople = (group: AudienceGroup, before?: number) =>
   request<People>("GET", `/admin/users?group=${group}${before ? `&before=${before}` : ""}`);

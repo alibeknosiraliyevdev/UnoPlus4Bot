@@ -37,6 +37,7 @@ async def test_each_day_counts_a_person_once(db: AsyncSession) -> None:
     ]
     assert [counts.active for counts in report.days] == [2, 0, 1, 0, 0, 0, 0]
     assert (report.active, report.users) == (2, 2)
+    assert report.active_since == date(2026, 12, 15)
 
 
 async def test_new_users_are_counted_by_the_day_in_uzbekistan(db: AsyncSession) -> None:

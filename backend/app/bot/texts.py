@@ -4,9 +4,13 @@ from collections.abc import Sequence
 
 from app.models import Complaint, GameResult, RoomStatus, User, UserStatistics
 from app.services.activity import UZBEK_TIME, ActivityReport
+from app.services.audience import Audience, Group
 from app.services.complaints import MAX_COMPLAINT_LENGTH
 from app.services.errors import RoomErrorCode
 from app.services.rooms import RoomInfo
+
+# Telegram counts an emoji as two, so stay below its 4096.
+MAX_MESSAGE_LENGTH = 3500
 
 COMMANDS = {
     "uno": "o'yin xonasini ochish",
@@ -96,6 +100,7 @@ NO_COMPLAINTS = "Hali shikoyat yo'q."
 # Only the admin sees these in the menu.
 ADMIN_COMMANDS = {
     "stats": "kunlik statistika",
+    "users": "kimlar Start bosgan, kimlar faqat Mini App'ga kirgan",
     "broadcast": "hammaga xabar yuborish",
     "complaints": "oxirgi shikoyatlar",
 }
@@ -176,14 +181,19 @@ def leaderboard(rows: Sequence[tuple[User, UserStatistics]]) -> str:
     return "\n".join(["Eng yaxshi o'yinchilar", "", *lines])
 
 
-def complaint(complaint: Complaint, user: User) -> str:
-    """What the admin sees."""
+def _person(user: User) -> str:
+    """How the admin sees a user."""
     name = " ".join(filter(None, [user.first_name, user.last_name]))
     username = f"@{user.username}, " if user.username else ""
+    return f"{name} ({username}ID {user.telegram_id})"
+
+
+def complaint(complaint: Complaint, user: User) -> str:
+    """What the admin sees."""
     time = complaint.created_at.astimezone(UZBEK_TIME)
     return (
         f"Shikoyat №{complaint.id}, {time:%d.%m.%Y %H:%M}\n"
-        f"Kimdan: {name} ({username}ID {user.telegram_id})\n\n{complaint.text}"
+        f"Kimdan: {_person(user)}\n\n{complaint.text}"
     )
 
 
@@ -202,6 +212,34 @@ def game_finished(standings: Sequence[tuple[User, GameResult]], can_replay: bool
             *([] if can_replay else ["", NEW_GAME]),
         ]
     )
+
+
+def _group(title: str, group: Group) -> list[str]:
+    lines = [f"{title}: {group.count}"]
+    lines += [f"{n}. {_person(user)}" for n, user in enumerate(group.newest, start=1)]
+    if group.count > len(group.newest):
+        lines.append(f"… va yana {group.count - len(group.newest)} kishi")
+    return [*lines, ""]
+
+
+def audience(audience: Audience) -> list[str]:
+    """The newest users first, in as many messages as Telegram's limit needs."""
+    lines = [
+        *_group("Botda Start bosganlar", audience.started),
+        *_group("Faqat Mini App'ga kirganlar", audience.only_app),
+    ]
+    if audience.others.count:
+        lines += _group("Boshqalar", audience.others)
+        lines.append(
+            "Boshqalar: faqat guruhda yozganlar yoki Start bosgani noma'lum bo'lgan eski "
+            "foydalanuvchilar. Ular botga yana yozsa, o'z ro'yxatiga o'tadi."
+        )
+    messages = [""]
+    for line in lines:
+        if len(messages[-1]) + len(line) >= MAX_MESSAGE_LENGTH:
+            messages.append("")
+        messages[-1] += line + "\n"
+    return [text.strip() for text in messages]
 
 
 def confirm_broadcast(count: int) -> str:

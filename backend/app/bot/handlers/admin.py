@@ -1,4 +1,4 @@
-"""What only the admin can do: see how many people play and write to all of them."""
+"""What only the admin can do: see how many people play and who, and write to all of them."""
 
 from aiogram import Bot, F, Router
 from aiogram.dispatcher.event.bases import SkipHandler
@@ -16,6 +16,7 @@ from app.bot.services.broadcast import send_to_everyone
 from app.database import Sessions
 from app.repositories.users import get_telegram_ids
 from app.services.activity import get_report
+from app.services.audience import get_audience
 
 
 class Broadcasting(StatesGroup):
@@ -35,6 +36,13 @@ async def handle_stats(message: Message, sessions: Sessions) -> None:
     async with sessions() as db:
         report = await get_report(db)
     await message.answer(texts.activity_report(report))
+
+
+async def handle_users(message: Message, sessions: Sessions) -> None:
+    async with sessions() as db:
+        audience = await get_audience(db)
+    for text in texts.audience(audience):
+        await message.answer(text)
 
 
 async def handle_broadcast(message: Message, state: FSMContext) -> None:
@@ -86,6 +94,7 @@ def create_router() -> Router:
     message = router.message
     message.register(handle_other_command, broadcasting, _is_command, private)
     message.register(handle_stats, Command("stats"), is_admin, private)
+    message.register(handle_users, Command("users"), is_admin, private)
     message.register(handle_broadcast, Command("broadcast"), is_admin, private)
     message.register(handle_send, confirming, F.text == texts.SEND_BUTTON, private)
     message.register(handle_draft, broadcasting, _is_not_command, private)

@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import BaseMiddleware
+from aiogram.enums import ChatType
 from aiogram.types import Message, TelegramObject
 
 from app.bot import texts
@@ -39,6 +40,7 @@ class RegisterUser(BaseMiddleware):
                 first_name=sender.first_name,
                 last_name=sender.last_name,
                 username=sender.username,
+                started_bot=event.chat.type == ChatType.PRIVATE,
             )
             await note_activity(db, data["user"].id)
         return await handler(event, data)

@@ -20,6 +20,7 @@ async def sign_in(body: TelegramLogin, db: Db, settings: AppSettings) -> LoginRe
         last_name=sender.last_name,
         username=sender.username,
         photo_url=sender.photo_url,
+        opened_app=True,
     )
     await note_activity(db, user.id)
     token = create_session_token(user.id, settings.jwt_secret.get_secret_value())

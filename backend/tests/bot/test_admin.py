@@ -11,6 +11,7 @@ from app.bot import main as bot_main
 from app.bot import texts
 from app.bot.services import broadcast
 from app.database import Sessions
+from app.repositories.users import save_user
 from bot.test_handlers import ADMIN, ALI, VALI, Client
 
 
@@ -33,8 +34,42 @@ async def test_the_admin_sees_who_was_active_today(client: Client) -> None:
     assert "Jami foydalanuvchilar: 3" in report
 
 
+async def test_the_admin_sees_who_started_the_bot_and_who_only_opened_the_app(
+    client: Client, sessions: Sessions
+) -> None:
+    async with sessions.begin() as db:
+        for telegram_id, name in [(VALI, "Vali"), (33, "Sobir")]:
+            await save_user(
+                db,
+                telegram_id=telegram_id,
+                first_name=name,
+                last_name=None,
+                username=name.lower(),
+                opened_app=True,
+            )
+    await client.send(ALI, "/start")
+    await client.send(33, "/start")  # was in the Mini App first
+    await client.send(44, "/uno", group=True)
+
+    [(chat, text)] = await client.send(ADMIN, "/users")
+
+    assert chat == ADMIN
+    assert text.splitlines()[:9] == [
+        "Botda Start bosganlar: 3",
+        f"1. User{ADMIN} (ID {ADMIN})",
+        f"2. User{ALI} (ID {ALI})",
+        "3. User33 (ID 33)",
+        "",
+        "Faqat Mini App'ga kirganlar: 1",
+        f"1. Vali (@vali, ID {VALI})",
+        "",
+        "Boshqalar: 1",
+    ]
+
+
 async def test_others_cannot_use_admin_commands(client: Client) -> None:
     assert await client.send(ALI, "/stats") == []
+    assert await client.send(ALI, "/users") == []
     assert await client.send(ALI, "/broadcast") == []
     assert await client.send(ADMIN, "/stats", group=True) == []
 

@@ -2,7 +2,16 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Identity, Index, String, Text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    Text,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAt, TimestampMixin
@@ -19,6 +28,10 @@ class User(TimestampMixin, Base):
     photo_url: Mapped[str | None] = mapped_column(Text)
     # When the bot sent the rules, which it does on the first /start.
     rules_sent_at: Mapped[datetime | None]
+    # Has written to the bot in private, which takes pressing Start. None: came before this was
+    # recorded and has not written since.
+    started_bot: Mapped[bool | None]
+    opened_app: Mapped[bool] = mapped_column(server_default=false())
 
 
 class UserStatistics(TimestampMixin, Base):

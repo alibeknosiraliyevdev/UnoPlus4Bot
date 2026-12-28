@@ -1,6 +1,7 @@
 """Queries for users and their statistics."""
 
 from collections.abc import Sequence
+from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -18,16 +19,29 @@ async def save_user(
     last_name: str | None,
     username: str | None,
     photo_url: str | None = None,
+    started_bot: bool = False,
+    opened_app: bool = False,
 ) -> User:
-    """Create the user, or update what Telegram reports now. Bots are not told the photo."""
-    names = {"first_name": first_name, "last_name": last_name, "username": username}
+    """Create the user, or update what Telegram reports now. Bots are not told the photo.
+
+    `started_bot` and `opened_app` say where the user is now; what they did before stays noted.
+    """
+    known: dict[str, Any] = {
+        "first_name": first_name,
+        "last_name": last_name,
+        "username": username,
+    }
     if photo_url:
-        names["photo_url"] = photo_url
+        known["photo_url"] = photo_url
+    if started_bot:
+        known["started_bot"] = True
+    if opened_app:
+        known["opened_app"] = True
     query = (
         insert(User)
-        .values(telegram_id=telegram_id, **names)
+        .values({"telegram_id": telegram_id, "started_bot": False, **known})
         .on_conflict_do_update(
-            index_elements=[User.telegram_id], set_={**names, "updated_at": func.now()}
+            index_elements=[User.telegram_id], set_={**known, "updated_at": func.now()}
         )
         .returning(User)
         .execution_options(populate_existing=True)
